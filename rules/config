@@ -102,6 +102,8 @@ ENABLE_BMC_ZTP ?= n
 ifeq ($(CONFIGURED_PLATFORM),aspeed)
 ENABLE_ZTP ?= y
 endif
+# INCLUDE_BOOTZ_DISCOVERY - installs the bootz DHCP discovery service.
+# INCLUDE_BOOTZ_DISCOVERY = y
 
 # INCLUDE_PDE - Enable platform development environment
 # INCLUDE_PDE = y
