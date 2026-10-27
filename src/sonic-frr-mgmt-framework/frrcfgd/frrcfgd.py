@@ -1892,7 +1892,7 @@ class BGPConfigDaemon:
                    ('local_addr',                           '{no:no-prefix}neighbor {} update-source {}'),
                    ('name',                                 '{no:no-prefix}neighbor {} description {}'),
                    (['ebgp_multihop', '+ebgp_multihop_ttl'],'{no:no-prefix}neighbor {} ebgp-multihop {}', ['true', 'false']),
-                   ('auth_password',                        '{no:no-prefix}neighbor {} password {} encrypted'),
+                   ('auth_password',                        '{no:no-prefix}neighbor {} password {}'),
                    (['keepalive', 'holdtime'],              '{no:no-prefix}neighbor {} timers {} {}'),
                    ('conn_retry',                           '{no:no-prefix}neighbor {} timers connect {}'),
                    ('min_adv_interval',                     '{no:no-prefix}neighbor {} advertisement-interval {}'),
@@ -1910,6 +1910,7 @@ class BGPConfigDaemon:
                    ('override_capability',                  '{no:no-prefix}neighbor {} override-capability', ['true', 'false']),
                    ('peer_port',                            '{no:no-prefix}neighbor {} port {}'),
                    ('tcp_mss',                              '{no:no-prefix}neighbor {} tcp-mss {}'),
+                   ('graceful_restart_enable',              '{no:no-prefix}neighbor {} graceful-restart', ['true', 'false']),
                    ('strict_capability_match',              '{no:no-prefix}neighbor {} strict-capability-match', ['true', 'false'])
     ]
 
