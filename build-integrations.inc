@@ -147,10 +147,12 @@ apply_patch_files() {
     # Interface creation before BGP
     _add_patch src/sonic-utilities ../../utilities-gcu-patch-sorter-test-success.patch
 
-    # Temporary, GitLab issue 780: drop the unit-test cases for SAI_ATTR_VALUE_TYPE_FW_LIST,
-    # which the SAI 1.18 headers used on Marvell do not have (see _MRVL_SAI_HEADERS).
+    # Temporary, GitLab issue 780: undo the parts of sonic-sairedis PR 2152 that need the SAI
+    # 1.19 headers (the FW_LIST unit tests and the new switch notification members), which the
+    # SAI 1.18 headers used on Marvell do not have (see _MRVL_SAI_HEADERS).
     if _marvell_build; then
       _add_patch src/sonic-sairedis ../../sonic_sairedis_sai_1.18_unittest.patch
+      _add_patch src/sonic-sairedis ../../sonic_sairedis_sai_1.18_notifications.patch
     fi
 
     # Add support to set TC for Acl rule
