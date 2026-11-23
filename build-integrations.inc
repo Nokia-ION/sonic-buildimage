@@ -1,6 +1,41 @@
 # Sourced by build.sh — edit here for temporary file patches and submodule cherry-picks.
 # Do not patch the main repo via _add_patch (see _add_patch in build.sh).
 
+# Temporary, GitLab issue 780: the Marvell Prestera SAI (MRVL_SAI_VERSION 1.18.1) is built
+# against the SAI 1.18 headers, but sonic-sairedis now carries SAI v1.19.2
+# (https://github.com/sonic-net/sonic-sairedis/pull/2152), in which sai_attribute_t grew from
+# 48 to 64 bytes, so syncd cannot create the switch on Marvell. Marvell builds use the last
+# SAI 1.18 headers until Marvell ships a SAI built for 1.19. Broadcom (XGS 16.0) is built for
+# 1.19 and must keep them.
+_MRVL_SAI_HEADERS=6dd73819
+
+_marvell_build() {
+  [ "${mach}" = armhf ] || { [ "${mach}" = aarch64 ] && [ "${opt_platform}" = marvell-prestera ]; }
+}
+
+# Check out SAI commit $1 in src/sonic-sairedis/SAI and record it in sonic-sairedis.
+_sairedis_sai_pin() {
+  echo "--------------------------------"
+  echo "$prog: src/sonic-sairedis builds against SAI $1"
+  pushd src/sonic-sairedis &>/dev/null
+  _git_config_pipeline
+  if [ ! -e SAI/.git ]; then
+    echo "ERROR: src/sonic-sairedis/SAI is not checked out." >&2
+    _log_patch_failure "SAI checkout" "src/sonic-sairedis/SAI" "" "" "$1"
+  elif [ "$(git -C SAI rev-parse HEAD)" = "$(git -C SAI rev-parse --verify -q "$1^{commit}")" ]; then
+    echo "SAI is already at $1. Skip!"
+  elif git -C SAI checkout -q "$1" && git add SAI &&
+       git commit -q --no-verify -m "NOKIA ${prog} builds against SAI $1 (Marvell SAI 1.18)"; then
+    :
+  else
+    echo "ERROR: could not move src/sonic-sairedis/SAI to $1." >&2
+    _log_patch_failure "SAI checkout" "src/sonic-sairedis/SAI" "" "" "$1"
+    git -C SAI checkout -q "$(git rev-parse HEAD:SAI)" 2>/dev/null || true
+    git reset -q HEAD SAI 2>/dev/null || true
+  fi
+  popd &>/dev/null || true
+}
+
 apply_submodule_integrations() {
   # Use this to cherry-pick PRs that have not yet been merged to github.
   # args for submodule cherry-picks here: <directory> <user> <https-url> <commit-id>
@@ -92,6 +127,11 @@ apply_submodule_integrations() {
   # The revert moves the nested SAI gitlink, so check SAI out again.
   _submodule_add src/sonic-sairedis sonic-sairedis https://github.com/sonic-net/sonic-sairedis pr/2170
   git -C src/sonic-sairedis submodule update --init SAI
+
+  # Temporary, GitLab issue 780: SAI 1.18 headers for the Marvell SAI (see _MRVL_SAI_HEADERS).
+  if _marvell_build; then
+    _sairedis_sai_pin "$_MRVL_SAI_HEADERS"
+  fi
 }
 
 apply_patch_files() {
@@ -106,6 +146,12 @@ apply_patch_files() {
 
     # Interface creation before BGP
     _add_patch src/sonic-utilities ../../utilities-gcu-patch-sorter-test-success.patch
+
+    # Temporary, GitLab issue 780: drop the unit-test cases for SAI_ATTR_VALUE_TYPE_FW_LIST,
+    # which the SAI 1.18 headers used on Marvell do not have (see _MRVL_SAI_HEADERS).
+    if _marvell_build; then
+      _add_patch src/sonic-sairedis ../../sonic_sairedis_sai_1.18_unittest.patch
+    fi
 
     # Add support to set TC for Acl rule
     _add_patch src/sonic-swss ../../sonic_swss_acl_set_tc.patch
