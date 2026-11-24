@@ -1,3 +1,5 @@
+import ipaddress
+
 import jinja2
 
 from .log import log_err, log_warn, log_info
@@ -25,6 +27,14 @@ class ZebraSetSrc(Manager):
         self.lo_ipv4 = None
         self.lo_ipv6 = None
 
+    @staticmethod
+    def _is_link_local(ip_addr):
+        """ Return True if ip_addr is a link-local address (fe80::/10 or 169.254.0.0/16) """
+        try:
+            return ipaddress.ip_address(ip_addr).is_link_local
+        except ValueError:
+            return False
+
     def set_handler(self, key, data):
         """ Implementation of 'SET' command for this class """
         self.directory.put(self.db_name, self.table_name, key, data)
@@ -36,6 +46,12 @@ class ZebraSetSrc(Manager):
                 log_err("Wrong Loopback0 ip prefix: '%s'" % ip_addr_w_mask)
                 return True
             ip_addr = ip_addr_w_mask[:slash_pos]
+            # zebra rejects link-local addresses as a route "set src"
+            # (zebra_check_addr()), so ignore them. The kernel adds one
+            # automatically to Loopback0 and intfmgrd now publishes it.
+            if self._is_link_local(ip_addr):
+                log_info("Skipping link-local Loopback0 ip '%s' for 'set src'" % ip_addr)
+                return True
             try:
                 if TemplateFabric.is_ipv4(ip_addr):
                     if self.lo_ipv4 is None:
