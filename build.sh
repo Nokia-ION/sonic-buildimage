@@ -152,8 +152,8 @@ _add_patch()
     elif git apply -R --check "$2" &>/dev/null; then
         echo "Patch $2 is already in $1. Skip!"
     else
-        if git apply "$2"; then
-            git add -A
+        # --index stages the patch alone; build output in the submodule stays out of the commit.
+        if git apply --index "$2"; then
             if ! git diff --cached --quiet 2>/dev/null && \
                ! git commit --allow-empty -m "$subject" --no-verify; then
               echo "ERROR: git commit failed for \"$2\" in \"$1\"; discarding attempt in submodule." >&2
