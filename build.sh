@@ -128,8 +128,6 @@ _git_config_pipeline()
 # On apply failure: reset working tree to last committed state in this submodule so a
 # partial/failed apply is dropped without undoing earlier successful applies (each
 # successful apply is committed immediately below).
-# A patch counts as done only while its commit is in the submodule: make init checks
-# the pinned commit out again, which drops the patch and requires applying it anew.
 # $1: module path
 # $2: patch file name
 _add_patch()
@@ -146,19 +144,14 @@ _add_patch()
         exit 1
     fi
 
-    local subject="NOKIA ${prog} applies patch $(basename "$2")"
-    if grep -Fxq "$subject" <(git log --format=%s HEAD 2>/dev/null); then
+    if [ -e "$2.done" ]; then
         echo "Patch $2 has been done. Skip!"
-    elif git apply -R --check "$2" &>/dev/null; then
-        echo "Patch $2 is already in $1. Skip!"
     else
-        # --index stages the patch alone; build output in the submodule stays out of the commit.
-        if git apply --index "$2"; then
-            if ! git diff --cached --quiet 2>/dev/null && \
-               ! git commit --allow-empty -m "$subject" --no-verify; then
-              echo "ERROR: git commit failed for \"$2\" in \"$1\"; discarding attempt in submodule." >&2
-              _log_patch_failure  "git commit" "$1" "$2"
-              git reset --hard HEAD
+        if git apply "$2"; then
+            touch "$2.done"
+            git add -A
+            if ! git diff --cached --quiet 2>/dev/null; then
+              git commit --allow-empty -m "NOKIA ${prog} applies patch $(basename "$2")" --no-verify
             fi
         else
             echo "ERROR: git apply failed for \"$2\" in \"$1\"; discarding attempt in submodule." >&2
