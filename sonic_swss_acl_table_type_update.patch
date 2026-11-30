@@ -1,0 +1,139 @@
+diff --git a/orchagent/aclorch.cpp b/orchagent/aclorch.cpp
+index 9be78ba..1e2193d 100755
+--- a/orchagent/aclorch.cpp
++++ b/orchagent/aclorch.cpp
+@@ -6252,12 +6252,28 @@ void AclOrch::doAclTableTypeTask(Consumer &consumer)
+                 continue;
+             }
+ 
+-            addAclTableType(builder.build());
+-            SWSS_LOG_NOTICE("Created ACL table type %s", key.c_str());
++            /*
++             * A type configured earlier is replaced, so tables created from now
++             * on get its new matches and actions. Each table holds a copy of the
++             * type it was created with and keeps it. Built-in types are not in
++             * the set and cannot be overridden.
++             */
++            bool update = m_configuredAclTableTypes.count(key) != 0;
++            if (update)
++            {
++                removeAclTableType(key);
++            }
++
++            if (addAclTableType(builder.build()))
++            {
++                m_configuredAclTableTypes.insert(key);
++                SWSS_LOG_NOTICE("%s ACL table type %s", update ? "Updated" : "Created", key.c_str());
++            }
+         }
+         else if (op == DEL_COMMAND)
+         {
+             removeAclTableType(key);
++            m_configuredAclTableTypes.erase(key);
+             SWSS_LOG_NOTICE("Removed ACL table type %s", key.c_str());
+         }
+         else
+diff --git a/orchagent/aclorch.h b/orchagent/aclorch.h
+index 5a1f30e..8ac3d46 100755
+--- a/orchagent/aclorch.h
++++ b/orchagent/aclorch.h
+@@ -7,6 +7,7 @@
+ #include <mutex>
+ #include <tuple>
+ #include <map>
++#include <set>
+ #include <condition_variable>
+ 
+ #include "orch.h"
+@@ -720,6 +721,7 @@ private:
+     // TODO: Move all ACL tables into one map: name -> instance
+     map<string, AclTable> m_ctrlAclTables;
+     map<string, AclTableType> m_AclTableTypes;
++    set<string> m_configuredAclTableTypes;
+ 
+     static DBConnector m_countersDb;
+     static Table m_countersTable;
+diff --git a/tests/mock_tests/aclorch_ut.cpp b/tests/mock_tests/aclorch_ut.cpp
+index cf77cf4..04eb873 100755
+--- a/tests/mock_tests/aclorch_ut.cpp
++++ b/tests/mock_tests/aclorch_ut.cpp
+@@ -1641,6 +1641,79 @@ namespace aclorch_test
+         ASSERT_FALSE(orch->getAclRule(aclTableName, aclRuleName));
+     }
+ 
++    // A table type written again replaces the one in place, so a table created
++    // afterwards takes the match the update added.
++    TEST_F(AclOrchTest, AclTableType_Update_Applies_To_New_Table)
++    {
++        const string aclTableTypeName = "TEST_UPDATED_TYPE";
++        const string aclTableName     = "TEST_UPDATED_TYPE_TABLE";
++        const string aclRuleName      = "TEST_UPDATED_TYPE_RULE";
++
++        auto orch = createAclOrch();
++
++        orch->doAclTableTypeTask(
++            deque<KeyOpFieldsValuesTuple>(
++                { { aclTableTypeName, SET_COMMAND,
++                    { { ACL_TABLE_TYPE_MATCHES, MATCH_SRC_IP },
++                      { ACL_TABLE_TYPE_ACTIONS, ACTION_PACKET_ACTION },
++                      { ACL_TABLE_TYPE_BPOINT_TYPES, BIND_POINT_TYPE_PORT } } } }));
++
++        orch->doAclTableTypeTask(
++            deque<KeyOpFieldsValuesTuple>(
++                { { aclTableTypeName, SET_COMMAND,
++                    { { ACL_TABLE_TYPE_MATCHES, string(MATCH_SRC_IP) + "," + MATCH_L4_DST_PORT },
++                      { ACL_TABLE_TYPE_ACTIONS, ACTION_PACKET_ACTION },
++                      { ACL_TABLE_TYPE_BPOINT_TYPES, BIND_POINT_TYPE_PORT } } } }));
++
++        orch->doAclTableTask(
++            deque<KeyOpFieldsValuesTuple>(
++                { { aclTableName, SET_COMMAND,
++                    { { ACL_TABLE_DESCRIPTION, "updated type table" },
++                      { ACL_TABLE_TYPE, aclTableTypeName },
++                      { ACL_TABLE_STAGE, STAGE_INGRESS },
++                      { ACL_TABLE_PORTS, "1,2" } } } }));
++        ASSERT_TRUE(orch->getAclTable(aclTableName));
++
++        orch->doAclRuleTask(
++            deque<KeyOpFieldsValuesTuple>(
++                { { aclTableName + "|" + aclRuleName, SET_COMMAND,
++                    { { MATCH_L4_DST_PORT, "443" },
++                      { ACTION_PACKET_ACTION, PACKET_ACTION_FORWARD } } } }));
++        ASSERT_TRUE(orch->getAclRule(aclTableName, aclRuleName));
++    }
++
++    // A built-in table type is not replaced by a CONFIG_DB entry of the same name.
++    TEST_F(AclOrchTest, AclTableType_Builtin_Not_Overridden)
++    {
++        const string aclTableName = "TEST_BUILTIN_L3_TABLE";
++        const string aclRuleName  = "TEST_BUILTIN_L3_RULE";
++
++        auto orch = createAclOrch();
++
++        orch->doAclTableTypeTask(
++            deque<KeyOpFieldsValuesTuple>(
++                { { TABLE_TYPE_L3, SET_COMMAND,
++                    { { ACL_TABLE_TYPE_MATCHES, MATCH_SRC_IP },
++                      { ACL_TABLE_TYPE_ACTIONS, ACTION_PACKET_ACTION },
++                      { ACL_TABLE_TYPE_BPOINT_TYPES, BIND_POINT_TYPE_PORT } } } }));
++
++        orch->doAclTableTask(
++            deque<KeyOpFieldsValuesTuple>(
++                { { aclTableName, SET_COMMAND,
++                    { { ACL_TABLE_DESCRIPTION, "built-in L3 table" },
++                      { ACL_TABLE_TYPE, TABLE_TYPE_L3 },
++                      { ACL_TABLE_STAGE, STAGE_INGRESS },
++                      { ACL_TABLE_PORTS, "1,2" } } } }));
++        ASSERT_TRUE(orch->getAclTable(aclTableName));
++
++        orch->doAclRuleTask(
++            deque<KeyOpFieldsValuesTuple>(
++                { { aclTableName + "|" + aclRuleName, SET_COMMAND,
++                    { { MATCH_L4_DST_PORT, "443" },
++                      { ACTION_PACKET_ACTION, PACKET_ACTION_FORWARD } } } }));
++        ASSERT_TRUE(orch->getAclRule(aclTableName, aclRuleName));
++    }
++
+     // SET_DSCP rewrites the DSCP of matching packets next to SET_TC on a table
+     // type that lists it; a value outside 0-63 is rejected.
+     TEST_F(AclOrchTest, AclRule_Set_Dscp_Action)
