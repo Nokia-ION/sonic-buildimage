@@ -175,4 +175,10 @@ apply_patch_files() {
     # (Vanguard XGS hierarchy), so STRICT and DWRR take effect per queue. GitLab issues 761 and 767.
     _add_patch src/sonic-swss ../../sonic_swss_qos_queue_scheduler.patch
 
+    # Set the QoS maps of a PORT_QOS_MAP LAG or VLAN key on the member ports, following
+    # membership changes, and accept VLAN as an ACL table type bind point, so OpenConfig QoS
+    # classification and policing work on LAG and IRB interfaces. Applies on top of
+    # sonic_swss_qos_queue_scheduler.patch.
+    _add_patch src/sonic-swss ../../sonic_swss_qos_lag_vlan.patch
+
 }

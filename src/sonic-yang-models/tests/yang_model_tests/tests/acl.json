@@ -305,5 +305,8 @@
     },
     "ACL_RULE_VALID_SET_TC_CUSTOM_TYPE": {
         "desc": "Configure ACL_RULE with SET_TC on a custom table type that supports it."
+    },
+    "ACL_TABLE_CUSTOM_TABLE_TYPE_VLAN_BIND_POINT": {
+        "desc": "ACL_TABLE LOAD TABLE TYPE WITH A VLAN BIND POINT AND A TABLE BOUND TO A VLAN."
     }
 }

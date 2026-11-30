@@ -37,6 +37,10 @@ module sonic-acl {
 		prefix lag;
 	}
 
+	import sonic-vlan {
+		prefix vlan;
+	}
+
 	import sonic-mirror-session {
 		prefix sms;
 	}
@@ -502,6 +506,7 @@ module sonic-acl {
 					type enumeration {
 						enum PORT;
 						enum PORTCHANNEL;
+						enum VLAN;
 					}
 					ordered-by user;
 					min-elements 1;
@@ -558,7 +563,7 @@ module sonic-acl {
 				must "(not(type = 'CTRLPLANE')) or (boolean(services))";
 
 				leaf-list ports {
-					description "List of ports or port channels this ACL table is bound to";
+					description "List of ports, port channels or VLANs this ACL table is bound to";
 					/* union of leafref is allowed in YANG 1.1 */
 					type union {
 						type leafref {
@@ -566,6 +571,9 @@ module sonic-acl {
 						}
 						type leafref {
 							path /lag:sonic-portchannel/lag:PORTCHANNEL/lag:PORTCHANNEL_LIST/lag:name;
+						}
+						type leafref {
+							path /vlan:sonic-vlan/vlan:VLAN/vlan:VLAN_LIST/vlan:name;
 						}
 						type string {
 							pattern "";

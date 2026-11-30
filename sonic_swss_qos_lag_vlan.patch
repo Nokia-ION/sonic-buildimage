@@ -1,0 +1,745 @@
+diff --git a/orchagent/aclorch.cpp b/orchagent/aclorch.cpp
+index 1d5af455..b8e6d265 100755
+--- a/orchagent/aclorch.cpp
++++ b/orchagent/aclorch.cpp
+@@ -109,6 +109,7 @@ static acl_bind_point_type_lookup_t aclBindPointTypeLookup =
+ {
+     { BIND_POINT_TYPE_PORT,        SAI_ACL_BIND_POINT_TYPE_PORT },
+     { BIND_POINT_TYPE_PORTCHANNEL, SAI_ACL_BIND_POINT_TYPE_LAG  },
++    { BIND_POINT_TYPE_VLAN,        SAI_ACL_BIND_POINT_TYPE_VLAN },
+ };
+ 
+ static acl_rule_attr_lookup_t aclL3ActionLookup =
+@@ -3192,6 +3193,37 @@ void AclTable::onUpdate(SubjectType type, void *cntx)
+ {
+     SWSS_LOG_ENTER();
+ 
++    /*
++     * portsorch reports no port change when a VLAN is created, so a table that
++     * names a VLAN created after it binds when the VLAN gets its first member.
++     */
++    if (type == SUBJECT_TYPE_VLAN_MEMBER_CHANGE)
++    {
++        VlanMemberUpdate *update = static_cast<VlanMemberUpdate *>(cntx);
++        Port &vlan = update->vlan;
++
++        if (!update->add || pendingPortSet.find(vlan.m_alias) == pendingPortSet.end())
++        {
++            return;
++        }
++
++        sai_object_id_t bind_port_id;
++        if (!AclOrch::getAclBindPortId(vlan, bind_port_id))
++        {
++            SWSS_LOG_ERROR("Failed to get VLAN %s bind port ID", vlan.m_alias.c_str());
++            return;
++        }
++
++        link(bind_port_id);
++        bind(bind_port_id);
++
++        pendingPortSet.erase(vlan.m_alias);
++        portSet.emplace(vlan.m_alias);
++
++        SWSS_LOG_NOTICE("Bound VLAN %s to ACL table %s", vlan.m_alias.c_str(), id.c_str());
++        return;
++    }
++
+     // Only interested in port change
+     if (type != SUBJECT_TYPE_PORT_CHANGE)
+     {
+@@ -4582,16 +4614,17 @@ void AclOrch::update(SubjectType type, void *cntx)
+ 
+     if (type != SUBJECT_TYPE_MIRROR_SESSION_CHANGE &&
+             type != SUBJECT_TYPE_INT_SESSION_CHANGE &&
+-            type != SUBJECT_TYPE_PORT_CHANGE)
++            type != SUBJECT_TYPE_PORT_CHANGE &&
++            type != SUBJECT_TYPE_VLAN_MEMBER_CHANGE)
+     {
+         return;
+     }
+ 
+-    // ACL table deals with port change
++    // ACL table deals with port change and VLAN member change
+     // ACL rule deals with mirror session change and int session change
+     for (auto& table : m_AclTables)
+     {
+-        if (type == SUBJECT_TYPE_PORT_CHANGE)
++        if (type == SUBJECT_TYPE_PORT_CHANGE || type == SUBJECT_TYPE_VLAN_MEMBER_CHANGE)
+         {
+             table.second.onUpdate(type, cntx);
+         }
+diff --git a/orchagent/aclorch.h b/orchagent/aclorch.h
+index 4ec58ff0..93b699e7 100755
+--- a/orchagent/aclorch.h
++++ b/orchagent/aclorch.h
+@@ -67,6 +67,7 @@
+ 
+ #define BIND_POINT_TYPE_PORT "PORT"
+ #define BIND_POINT_TYPE_PORTCHANNEL "PORTCHANNEL"
++#define BIND_POINT_TYPE_VLAN "VLAN"
+ 
+ #define ACTION_PACKET_ACTION                "PACKET_ACTION"
+ #define ACTION_REDIRECT_ACTION              "REDIRECT_ACTION"
+diff --git a/orchagent/qosorch.cpp b/orchagent/qosorch.cpp
+index 0927aafa..9f1de900 100644
+--- a/orchagent/qosorch.cpp
++++ b/orchagent/qosorch.cpp
+@@ -122,6 +122,8 @@ map<string, string> qos_to_ref_table_map = {
+ #define EXP_MAX_VAL 7
+ 
+ #define PORT_NAME_GLOBAL "global"
++#define QOS_LAG_PREFIX "PortChannel"
++#define QOS_VLAN_PREFIX "Vlan"
+ 
+ task_process_status QosMapHandler::processWorkItem(Consumer& consumer, KeyOpFieldsValuesTuple &tuple)
+ {
+@@ -1317,8 +1319,21 @@ QosOrch::QosOrch(DBConnector *db, vector<string> &tableNames) : Orch(db, tableNa
+     SWSS_LOG_ENTER();
+ 
+     initTableHandlers();
++
++    if (gPortsOrch)
++    {
++        gPortsOrch->attach(this);
++    }
+ };
+ 
++QosOrch::~QosOrch()
++{
++    if (gPortsOrch)
++    {
++        gPortsOrch->detach(this);
++    }
++}
++
+ type_map& QosOrch::getTypeMap()
+ {
+     SWSS_LOG_ENTER();
+@@ -2146,15 +2161,25 @@ task_process_status QosOrch::handlePortQosMapTable(Consumer& consumer, KeyOpFiel
+         return handleGlobalQosMap(op, tuple);
+     }
+ 
++    if (isAggregateQosMapKey(key))
++    {
++        return handleAggregateQosMap(key, tuple);
++    }
++
+     vector<string> port_names = tokenize(key, list_item_delimiter);
+ 
+     if (op == DEL_COMMAND)
+     {
+-        /* Handle DEL command. Just set all the maps to oid:0x0 */
++        /*
++         * Handle DEL command. Set each map to the one a LAG or VLAN of the port
++         * still binds, or to oid:0x0 when there is none.
++         */
+         for (string port_name : port_names)
+         {
+             Port port;
+ 
++            m_portOwnQosMaps.erase(port_name);
++
+             /* Skip port which is not found */
+             if (!gPortsOrch->getPort(port_name, port))
+             {
+@@ -2172,7 +2197,7 @@ task_process_status QosOrch::handlePortQosMapTable(Consumer& consumer, KeyOpFiel
+ 
+                 sai_attribute_t attr;
+                 attr.id = mapRef.second;
+-                attr.value.oid = SAI_NULL_OBJECT_ID;
++                attr.value.oid = getEffectiveQosMap(port, mapRef.second);
+ 
+                 sai_status_t status = sai_port_api->set_port_attribute(port.m_port_id, &attr);
+                 if (status != SAI_STATUS_SUCCESS)
+@@ -2277,9 +2302,18 @@ task_process_status QosOrch::handlePortQosMapTable(Consumer& consumer, KeyOpFiel
+         /* Apply a list of attributes to be applied */
+         for (auto it = update_list.begin(); it != update_list.end(); it++)
+         {
++            if (it->second.second == SAI_NULL_OBJECT_ID)
++            {
++                m_portOwnQosMaps[port_name].erase(it->first);
++            }
++            else
++            {
++                m_portOwnQosMaps[port_name][it->first] = it->second.second;
++            }
++
+             sai_attribute_t attr;
+             attr.id = it->first;
+-            attr.value.oid = it->second.second;
++            attr.value.oid = getEffectiveQosMap(port, it->first);
+ 
+             sai_status_t status = sai_port_api->set_port_attribute(port.m_port_id, &attr);
+             if (status != SAI_STATUS_SUCCESS)
+@@ -2319,6 +2353,319 @@ task_process_status QosOrch::handlePortQosMapTable(Consumer& consumer, KeyOpFiel
+     return task_process_status::task_success;
+ }
+ 
++/*
++ * A key naming a LAG or a VLAN, as a single interface. One that is not created
++ * yet goes by its name, so its maps are kept and reach the members as they join.
++ */
++bool QosOrch::isAggregateQosMapKey(const string &key)
++{
++    SWSS_LOG_ENTER();
++
++    if (key.find(list_item_delimiter) != string::npos)
++    {
++        return false;
++    }
++
++    Port port;
++    if (gPortsOrch->getPort(key, port))
++    {
++        return port.m_type == Port::LAG || port.m_type == Port::VLAN;
++    }
++
++    return key.rfind(QOS_LAG_PREFIX, 0) == 0 || key.rfind(QOS_VLAN_PREFIX, 0) == 0;
++}
++
++/*
++ * PORT_QOS_MAP entry of a LAG or a VLAN. SAI binds QoS maps to ports only, so
++ * the maps are recorded against the key and set on its member physical ports,
++ * where getEffectiveQosMap decides between them and a port's own maps.
++ */
++task_process_status QosOrch::handleAggregateQosMap(const string &key, KeyOpFieldsValuesTuple &tuple)
++{
++    SWSS_LOG_ENTER();
++
++    string op = kfvOp(tuple);
++
++    set<sai_port_attr_t> attrs;
++    auto prev = m_aggregateQosMaps.find(key);
++    if (prev != m_aggregateQosMaps.end())
++    {
++        for (const auto &it : prev->second)
++        {
++            attrs.insert(it.first);
++        }
++    }
++
++    set<string> ports;
++    collectQosMapPorts(key, ports);
++
++    if (op == DEL_COMMAND)
++    {
++        removeObject(m_qos_maps, CFG_PORT_QOS_MAP_TABLE_NAME, key);
++        m_aggregateQosMaps.erase(key);
++
++        if (!applyEffectiveQosMaps(ports, attrs))
++        {
++            return task_process_status::task_invalid_entry;
++        }
++
++        SWSS_LOG_NOTICE("Removed QoS maps of %s from its member ports", key.c_str());
++        return task_process_status::task_success;
++    }
++
++    port_qos_map_attrs maps;
++    for (auto it = kfvFieldsValues(tuple).begin(); it != kfvFieldsValues(tuple).end(); it++)
++    {
++        const string &field = fvField(*it);
++
++        if (qos_to_attr_map.find(field) == qos_to_attr_map.end())
++        {
++            SWSS_LOG_WARN("PORT_QOS_MAP|%s field %s is not supported on a LAG or a VLAN, ignored",
++                          key.c_str(), field.c_str());
++            continue;
++        }
++
++        sai_object_id_t id;
++        string object_name;
++        ref_resolve_status status = resolveFieldRefValue(m_qos_maps, field, qos_to_ref_table_map.at(field), tuple, id, object_name);
++        if (status != ref_resolve_status::success)
++        {
++            SWSS_LOG_INFO("Port QoS map %s is not yet created", fvValue(*it).c_str());
++            return task_process_status::task_need_retry;
++        }
++
++        maps[qos_to_attr_map[field]] = id;
++        setObjectReference(m_qos_maps, CFG_PORT_QOS_MAP_TABLE_NAME, key, field, object_name);
++    }
++
++    for (auto &mapRef : qos_to_attr_map)
++    {
++        if (maps.find(mapRef.second) != maps.end())
++        {
++            continue;
++        }
++        string referenced_obj;
++        if (!doesObjectExist(m_qos_maps, CFG_PORT_QOS_MAP_TABLE_NAME, key, mapRef.first, referenced_obj))
++        {
++            continue;
++        }
++        SWSS_LOG_NOTICE("PORT_QOS_MAP|%s %s was configured but is not any more. Remove it", key.c_str(), mapRef.first.c_str());
++        removeMeFromObjsReferencedByMe(m_qos_maps, CFG_PORT_QOS_MAP_TABLE_NAME, key, mapRef.first, referenced_obj);
++    }
++
++    for (const auto &it : maps)
++    {
++        attrs.insert(it.first);
++    }
++    m_aggregateQosMaps[key] = maps;
++
++    if (!applyEffectiveQosMaps(ports, attrs))
++    {
++        return task_process_status::task_invalid_entry;
++    }
++
++    SWSS_LOG_NOTICE("Applied QoS maps of %s to %zu member ports", key.c_str(), ports.size());
++    return task_process_status::task_success;
++}
++
++/* The physical ports an interface stands for: itself, a LAG's members, or a VLAN's members and theirs. */
++void QosOrch::collectQosMapPorts(const string &alias, set<string> &ports)
++{
++    SWSS_LOG_ENTER();
++
++    Port port;
++    if (!gPortsOrch->getPort(alias, port))
++    {
++        return;
++    }
++
++    switch (port.m_type)
++    {
++        case Port::PHY:
++            ports.insert(alias);
++            break;
++        case Port::LAG:
++            ports.insert(port.m_members.begin(), port.m_members.end());
++            break;
++        case Port::VLAN:
++            for (const auto &member : port.m_members)
++            {
++                Port memberPort;
++                if (!gPortsOrch->getPort(member, memberPort))
++                {
++                    continue;
++                }
++                if (memberPort.m_type == Port::PHY)
++                {
++                    ports.insert(member);
++                }
++                else if (memberPort.m_type == Port::LAG)
++                {
++                    ports.insert(memberPort.m_members.begin(), memberPort.m_members.end());
++                }
++            }
++            break;
++        default:
++            break;
++    }
++}
++
++/*
++ * The map a physical port takes for one attribute. A LAG member carries the
++ * LAG's traffic, so a map bound to the LAG comes first. A port is in any number
++ * of VLANs, so a VLAN's map comes after the port's own, and among VLANs the
++ * first one by name that binds the attribute wins.
++ */
++sai_object_id_t QosOrch::getEffectiveQosMap(const Port &port, sai_port_attr_t attr)
++{
++    SWSS_LOG_ENTER();
++
++    vector<Port> vlans;
++    string lagAlias;
++
++    for (const auto &agg : m_aggregateQosMaps)
++    {
++        Port aggPort;
++        if (!gPortsOrch->getPort(agg.first, aggPort))
++        {
++            continue;
++        }
++        if (aggPort.m_type == Port::LAG && aggPort.m_members.count(port.m_alias))
++        {
++            lagAlias = agg.first;
++            auto it = agg.second.find(attr);
++            if (it != agg.second.end())
++            {
++                return it->second;
++            }
++        }
++        else if (aggPort.m_type == Port::VLAN)
++        {
++            vlans.push_back(aggPort);
++        }
++    }
++
++    auto own = m_portOwnQosMaps.find(port.m_alias);
++    if (own != m_portOwnQosMaps.end())
++    {
++        auto it = own->second.find(attr);
++        if (it != own->second.end())
++        {
++            return it->second;
++        }
++    }
++
++    if (lagAlias.empty() && port.m_lag_id != SAI_NULL_OBJECT_ID)
++    {
++        Port lag;
++        if (gPortsOrch->getPort(port.m_lag_id, lag))
++        {
++            lagAlias = lag.m_alias;
++        }
++    }
++
++    for (const auto &vlan : vlans)
++    {
++        if (!vlan.m_members.count(port.m_alias) &&
++            (lagAlias.empty() || !vlan.m_members.count(lagAlias)))
++        {
++            continue;
++        }
++        const auto &maps = m_aggregateQosMaps[vlan.m_alias];
++        auto it = maps.find(attr);
++        if (it != maps.end())
++        {
++            return it->second;
++        }
++    }
++
++    return SAI_NULL_OBJECT_ID;
++}
++
++bool QosOrch::applyEffectiveQosMaps(const set<string> &ports, const set<sai_port_attr_t> &attrs)
++{
++    SWSS_LOG_ENTER();
++
++    bool success = true;
++
++    for (const auto &alias : ports)
++    {
++        Port port;
++        if (!gPortsOrch->getPort(alias, port) || port.m_type != Port::PHY)
++        {
++            continue;
++        }
++
++        for (auto attrId : attrs)
++        {
++            sai_attribute_t attr;
++            attr.id = attrId;
++            attr.value.oid = getEffectiveQosMap(port, attrId);
++
++            sai_status_t status = sai_port_api->set_port_attribute(port.m_port_id, &attr);
++            if (status != SAI_STATUS_SUCCESS)
++            {
++                SWSS_LOG_ERROR("Failed to set QoS map attribute %d to 0x%" PRIx64 " on port %s, rv:%d",
++                               (int)attrId, attr.value.oid, alias.c_str(), status);
++                if (handleSaiSetStatus(SAI_API_PORT, status) != task_process_status::task_success)
++                {
++                    success = false;
++                }
++                continue;
++            }
++            SWSS_LOG_INFO("Set QoS map attribute %d to 0x%" PRIx64 " on port %s",
++                          (int)attrId, attr.value.oid, alias.c_str());
++        }
++    }
++
++    return success;
++}
++
++void QosOrch::update(SubjectType type, void *cntx)
++{
++    SWSS_LOG_ENTER();
++
++    if (m_aggregateQosMaps.empty())
++    {
++        return;
++    }
++
++    set<string> ports;
++    switch (type)
++    {
++        case SUBJECT_TYPE_LAG_MEMBER_CHANGE:
++        {
++            LagMemberUpdate *update = static_cast<LagMemberUpdate *>(cntx);
++            ports.insert(update->member.m_alias);
++            break;
++        }
++        case SUBJECT_TYPE_VLAN_MEMBER_CHANGE:
++        {
++            VlanMemberUpdate *update = static_cast<VlanMemberUpdate *>(cntx);
++            collectQosMapPorts(update->member.m_alias, ports);
++            break;
++        }
++        default:
++            return;
++    }
++
++    /*
++     * A port that left a LAG or a VLAN drops the maps that came from it, so
++     * every attribute some LAG or VLAN binds is set again, not just the ones the
++     * port takes now.
++     */
++    set<sai_port_attr_t> attrs;
++    for (const auto &agg : m_aggregateQosMaps)
++    {
++        for (const auto &it : agg.second)
++        {
++            attrs.insert(it.first);
++        }
++    }
++
++    applyEffectiveQosMaps(ports, attrs);
++}
++
+ void QosOrch::doTask()
+ {
+     SWSS_LOG_ENTER();
+diff --git a/orchagent/qosorch.h b/orchagent/qosorch.h
+index 63e064d2..21f8f5ec 100644
+--- a/orchagent/qosorch.h
++++ b/orchagent/qosorch.h
+@@ -2,9 +2,11 @@
+ #define SWSS_QOSORCH_H
+ 
+ #include <map>
++#include <set>
+ #include <unordered_map>
+ #include <unordered_set>
+ #include "orch.h"
++#include "observer.h"
+ #include "switchorch.h"
+ #include "portsorch.h"
+ 
+@@ -184,10 +186,13 @@ public:
+     sai_object_id_t addQosItem(const vector<sai_attribute_t> &attributes);
+ };
+ 
+-class QosOrch : public Orch
++class QosOrch : public Orch, public Observer
+ {
+ public:
+     QosOrch(DBConnector *db, vector<string> &tableNames);
++    ~QosOrch();
++
++    void update(SubjectType type, void *cntx) override;
+ 
+     static type_map& getTypeMap();
+     static type_map m_qos_maps;
+@@ -222,6 +227,14 @@ private:
+ 
+     task_process_status handleGlobalQosMap(const string &op, KeyOpFieldsValuesTuple &tuple);
+ 
++    typedef map<sai_port_attr_t, sai_object_id_t> port_qos_map_attrs;
++
++    bool isAggregateQosMapKey(const string &key);
++    task_process_status handleAggregateQosMap(const string &key, KeyOpFieldsValuesTuple &tuple);
++    void collectQosMapPorts(const string &alias, set<string> &ports);
++    sai_object_id_t getEffectiveQosMap(const Port &port, sai_port_attr_t attr);
++    bool applyEffectiveQosMaps(const set<string> &ports, const set<sai_port_attr_t> &attrs);
++
+     sai_object_id_t getSchedulerGroup(const Port &port, const sai_object_id_t queue_id);
+     bool isSchedulerGroupSharedByQueues(const Port &port, sai_object_id_t group_id);
+ 
+@@ -241,6 +254,12 @@ private:
+     std::unordered_map<sai_object_id_t, SchedulerGroupPortInfo_t> m_scheduler_group_port_info;
+     std::unordered_map<sai_object_id_t, bool> m_scheduler_group_shared;
+ 
++    // QoS maps bound to a LAG or a VLAN key of PORT_QOS_MAP. SAI has no LAG or
++    // VLAN QoS map attribute, so they are set on the member physical ports.
++    map<string, port_qos_map_attrs> m_aggregateQosMaps;
++    // QoS maps a physical port binds under its own PORT_QOS_MAP key.
++    map<string, port_qos_map_attrs> m_portOwnQosMaps;
++
+     friend QosMapHandler;
+     friend DscpToTcMapHandler;
+ };
+diff --git a/tests/mock_tests/aclorch_ut.cpp b/tests/mock_tests/aclorch_ut.cpp
+index a0732fd2..dfb1a737 100755
+--- a/tests/mock_tests/aclorch_ut.cpp
++++ b/tests/mock_tests/aclorch_ut.cpp
+@@ -1685,6 +1685,28 @@ namespace aclorch_test
+         ASSERT_TRUE(orch->getAclRule(aclTableName, aclRuleName));
+     }
+ 
++    // A custom table type may list VLAN among its bind points.
++    TEST_F(AclOrchTest, AclTableType_Vlan_Bind_Point)
++    {
++        const string aclTableTypeName = "TEST_VLAN_BIND_TYPE";
++
++        auto orch = createAclOrch();
++
++        orch->doAclTableTypeTask(
++            deque<KeyOpFieldsValuesTuple>(
++                { { aclTableTypeName, SET_COMMAND,
++                    { { ACL_TABLE_TYPE_MATCHES, MATCH_DSCP },
++                      { ACL_TABLE_TYPE_ACTIONS, ACTION_PACKET_ACTION },
++                      { ACL_TABLE_TYPE_BPOINT_TYPES,
++                        string(BIND_POINT_TYPE_PORT) + "," + BIND_POINT_TYPE_PORTCHANNEL + "," + BIND_POINT_TYPE_VLAN } } } }));
++
++        auto type = orch->getAclTableType(aclTableTypeName);
++        ASSERT_TRUE(type);
++        const auto &bindPoints = type->getBindPointTypes();
++        ASSERT_EQ(bindPoints.size(), 3u);
++        ASSERT_TRUE(bindPoints.count(SAI_ACL_BIND_POINT_TYPE_VLAN));
++    }
++
+     // A built-in table type is not replaced by a CONFIG_DB entry of the same name.
+     TEST_F(AclOrchTest, AclTableType_Builtin_Not_Overridden)
+     {
+diff --git a/tests/mock_tests/qosorch_ut.cpp b/tests/mock_tests/qosorch_ut.cpp
+index 5f990524..264831a2 100644
+--- a/tests/mock_tests/qosorch_ut.cpp
++++ b/tests/mock_tests/qosorch_ut.cpp
+@@ -1632,4 +1632,154 @@ namespace qosorch_test
+         static_cast<Orch *>(tunnel_decap_orch)->doTask();
+         entries.clear();
+     }
++
++    static sai_object_id_t getPortQosMapAttr(const string &alias, sai_port_attr_t id)
++    {
++        Port port;
++        EXPECT_TRUE(gPortsOrch->getPort(alias, port));
++        sai_attribute_t attr;
++        attr.id = id;
++        attr.value.oid = SAI_NULL_OBJECT_ID;
++        EXPECT_EQ(sai_port_api->get_port_attribute(port.m_port_id, 1, &attr), SAI_STATUS_SUCCESS);
++        return attr.value.oid;
++    }
++
++    static sai_object_id_t getQosMapOid(const string &table, const string &name)
++    {
++        return (*QosOrch::getTypeMap()[table])[name].m_saiObjId;
++    }
++
++    static void setPortsTable(const string &table, const string &key, const vector<FieldValueTuple> &fvs, const string &op = "SET")
++    {
++        std::deque<KeyOpFieldsValuesTuple> entries;
++        entries.push_back({key, op, fvs});
++        auto consumer = dynamic_cast<Consumer *>(gPortsOrch->getExecutor(table));
++        consumer->addToSync(entries);
++        static_cast<Orch *>(gPortsOrch)->doTask();
++    }
++
++    static void setPortQosMap(const string &key, const vector<FieldValueTuple> &fvs, const string &op = "SET")
++    {
++        std::deque<KeyOpFieldsValuesTuple> entries;
++        entries.push_back({key, op, fvs});
++        auto consumer = dynamic_cast<Consumer *>(gQosOrch->getExecutor(CFG_PORT_QOS_MAP_TABLE_NAME));
++        consumer->addToSync(entries);
++        static_cast<Orch *>(gQosOrch)->doTask();
++    }
++
++    // A LAG's maps land on its members, including one that joins later, and
++    // leave a member that goes and the members once the entry is deleted.
++    TEST_F(QosOrchTest, QosOrchTestPortQosMapOnLag)
++    {
++        setPortsTable(APP_LAG_TABLE_NAME, "PortChannel1", { {"admin_status", "up"}, {"mtu", "9100"} });
++        setPortsTable(APP_LAG_MEMBER_TABLE_NAME, "PortChannel1:Ethernet4", { {"status", "enabled"} });
++
++        setPortQosMap("PortChannel1", { {"dscp_to_tc_map", "AZURE"} });
++
++        auto azure = getQosMapOid(CFG_DSCP_TO_TC_MAP_TABLE_NAME, "AZURE");
++        ASSERT_NE(azure, SAI_NULL_OBJECT_ID);
++        CheckDependency(CFG_PORT_QOS_MAP_TABLE_NAME, "PortChannel1", "dscp_to_tc_map", CFG_DSCP_TO_TC_MAP_TABLE_NAME, "AZURE");
++        ASSERT_EQ(getPortQosMapAttr("Ethernet4", SAI_PORT_ATTR_QOS_DSCP_TO_TC_MAP), azure);
++
++        setPortsTable(APP_LAG_MEMBER_TABLE_NAME, "PortChannel1:Ethernet8", { {"status", "enabled"} });
++        ASSERT_EQ(getPortQosMapAttr("Ethernet8", SAI_PORT_ATTR_QOS_DSCP_TO_TC_MAP), azure);
++
++        setPortsTable(APP_LAG_MEMBER_TABLE_NAME, "PortChannel1:Ethernet8", {}, "DEL");
++        ASSERT_EQ(getPortQosMapAttr("Ethernet8", SAI_PORT_ATTR_QOS_DSCP_TO_TC_MAP), SAI_NULL_OBJECT_ID);
++        ASSERT_EQ(getPortQosMapAttr("Ethernet4", SAI_PORT_ATTR_QOS_DSCP_TO_TC_MAP), azure);
++
++        setPortQosMap("PortChannel1", {}, "DEL");
++        ASSERT_EQ(getPortQosMapAttr("Ethernet4", SAI_PORT_ATTR_QOS_DSCP_TO_TC_MAP), SAI_NULL_OBJECT_ID);
++        CheckDependency(CFG_PORT_QOS_MAP_TABLE_NAME, "PortChannel1", "dscp_to_tc_map", CFG_DSCP_TO_TC_MAP_TABLE_NAME);
++    }
++
++    // An entry for a LAG that does not exist yet is kept and reaches the
++    // members once the LAG is created and they join.
++    TEST_F(QosOrchTest, QosOrchTestPortQosMapOnLagCreatedLater)
++    {
++        setPortQosMap("PortChannel2", { {"dscp_to_tc_map", "AZURE"} });
++
++        std::vector<std::string> ts;
++        static_cast<Orch *>(gQosOrch)->dumpPendingTasks(ts);
++        ASSERT_TRUE(ts.empty());
++
++        setPortsTable(APP_LAG_TABLE_NAME, "PortChannel2", { {"admin_status", "up"}, {"mtu", "9100"} });
++        setPortsTable(APP_LAG_MEMBER_TABLE_NAME, "PortChannel2:Ethernet12", { {"status", "enabled"} });
++
++        ASSERT_EQ(getPortQosMapAttr("Ethernet12", SAI_PORT_ATTR_QOS_DSCP_TO_TC_MAP),
++                  getQosMapOid(CFG_DSCP_TO_TC_MAP_TABLE_NAME, "AZURE"));
++    }
++
++    // A VLAN's maps land on its members. A member's own map comes first, and
++    // the VLAN's map is back once the member's own entry is gone.
++    TEST_F(QosOrchTest, QosOrchTestPortQosMapOnVlan)
++    {
++        Table dscpToTcMapTable = Table(m_config_db.get(), CFG_DSCP_TO_TC_MAP_TABLE_NAME);
++        dscpToTcMapTable.set("OWN", { {"0", "1"}, {"1", "0"} });
++        gQosOrch->addExistingData(&dscpToTcMapTable);
++        static_cast<Orch *>(gQosOrch)->doTask();
++
++        setPortsTable(APP_VLAN_TABLE_NAME, "Vlan10", { {"admin_status", "up"}, {"mtu", "9100"} });
++        setPortsTable(APP_VLAN_MEMBER_TABLE_NAME, "Vlan10:Ethernet16", { {"tagging_mode", "untagged"} });
++
++        auto azure = getQosMapOid(CFG_DSCP_TO_TC_MAP_TABLE_NAME, "AZURE");
++        auto own = getQosMapOid(CFG_DSCP_TO_TC_MAP_TABLE_NAME, "OWN");
++        ASSERT_NE(own, SAI_NULL_OBJECT_ID);
++
++        setPortQosMap("Vlan10", { {"dscp_to_tc_map", "AZURE"} });
++        ASSERT_EQ(getPortQosMapAttr("Ethernet16", SAI_PORT_ATTR_QOS_DSCP_TO_TC_MAP), azure);
++
++        setPortQosMap("Ethernet16", { {"dscp_to_tc_map", "OWN"} });
++        ASSERT_EQ(getPortQosMapAttr("Ethernet16", SAI_PORT_ATTR_QOS_DSCP_TO_TC_MAP), own);
++
++        setPortQosMap("Ethernet16", {}, "DEL");
++        ASSERT_EQ(getPortQosMapAttr("Ethernet16", SAI_PORT_ATTR_QOS_DSCP_TO_TC_MAP), azure);
++
++        setPortsTable(APP_VLAN_MEMBER_TABLE_NAME, "Vlan10:Ethernet16", {}, "DEL");
++        ASSERT_EQ(getPortQosMapAttr("Ethernet16", SAI_PORT_ATTR_QOS_DSCP_TO_TC_MAP), SAI_NULL_OBJECT_ID);
++    }
++
++    // A VLAN whose member is a LAG sets its maps on the LAG's member ports.
++    TEST_F(QosOrchTest, QosOrchTestPortQosMapOnVlanWithLagMember)
++    {
++        setPortsTable(APP_LAG_TABLE_NAME, "PortChannel4", { {"admin_status", "up"}, {"mtu", "9100"} });
++        setPortsTable(APP_LAG_MEMBER_TABLE_NAME, "PortChannel4:Ethernet24", { {"status", "enabled"} });
++        setPortsTable(APP_VLAN_TABLE_NAME, "Vlan20", { {"admin_status", "up"}, {"mtu", "9100"} });
++        setPortsTable(APP_VLAN_MEMBER_TABLE_NAME, "Vlan20:PortChannel4", { {"tagging_mode", "tagged"} });
++
++        auto azure = getQosMapOid(CFG_DSCP_TO_TC_MAP_TABLE_NAME, "AZURE");
++
++        setPortQosMap("Vlan20", { {"dscp_to_tc_map", "AZURE"} });
++        ASSERT_EQ(getPortQosMapAttr("Ethernet24", SAI_PORT_ATTR_QOS_DSCP_TO_TC_MAP), azure);
++
++        setPortsTable(APP_LAG_MEMBER_TABLE_NAME, "PortChannel4:Ethernet28", { {"status", "enabled"} });
++        ASSERT_EQ(getPortQosMapAttr("Ethernet28", SAI_PORT_ATTR_QOS_DSCP_TO_TC_MAP), azure);
++
++        setPortsTable(APP_VLAN_MEMBER_TABLE_NAME, "Vlan20:PortChannel4", {}, "DEL");
++        ASSERT_EQ(getPortQosMapAttr("Ethernet24", SAI_PORT_ATTR_QOS_DSCP_TO_TC_MAP), SAI_NULL_OBJECT_ID);
++        ASSERT_EQ(getPortQosMapAttr("Ethernet28", SAI_PORT_ATTR_QOS_DSCP_TO_TC_MAP), SAI_NULL_OBJECT_ID);
++    }
++
++    // A LAG member's map comes from the LAG ahead of the member's own entry.
++    TEST_F(QosOrchTest, QosOrchTestPortQosMapLagBeforeOwn)
++    {
++        Table dscpToTcMapTable = Table(m_config_db.get(), CFG_DSCP_TO_TC_MAP_TABLE_NAME);
++        dscpToTcMapTable.set("OWN", { {"0", "1"}, {"1", "0"} });
++        gQosOrch->addExistingData(&dscpToTcMapTable);
++        static_cast<Orch *>(gQosOrch)->doTask();
++
++        auto azure = getQosMapOid(CFG_DSCP_TO_TC_MAP_TABLE_NAME, "AZURE");
++        auto own = getQosMapOid(CFG_DSCP_TO_TC_MAP_TABLE_NAME, "OWN");
++
++        setPortQosMap("Ethernet20", { {"dscp_to_tc_map", "OWN"} });
++        ASSERT_EQ(getPortQosMapAttr("Ethernet20", SAI_PORT_ATTR_QOS_DSCP_TO_TC_MAP), own);
++
++        setPortsTable(APP_LAG_TABLE_NAME, "PortChannel3", { {"admin_status", "up"}, {"mtu", "9100"} });
++        setPortsTable(APP_LAG_MEMBER_TABLE_NAME, "PortChannel3:Ethernet20", { {"status", "enabled"} });
++        setPortQosMap("PortChannel3", { {"dscp_to_tc_map", "AZURE"} });
++        ASSERT_EQ(getPortQosMapAttr("Ethernet20", SAI_PORT_ATTR_QOS_DSCP_TO_TC_MAP), azure);
++
++        setPortsTable(APP_LAG_MEMBER_TABLE_NAME, "PortChannel3:Ethernet20", {}, "DEL");
++        ASSERT_EQ(getPortQosMapAttr("Ethernet20", SAI_PORT_ATTR_QOS_DSCP_TO_TC_MAP), own);
++    }
+ }

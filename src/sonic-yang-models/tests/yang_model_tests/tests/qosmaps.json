@@ -131,5 +131,14 @@
     "TC_TO_DSCP_MAP_CREATE_INVALID_DSCP": {
         "desc": "Configure a Traffic class to DSCP map with invalid value.",
         "eStr": "Invalid DSCP"
+    },
+
+    "PORT_QOS_MAP_APPLY_MAPS_TO_PORTCHANNEL_AND_VLAN": {
+        "desc": "Configure qos maps on a PortChannel and on a VLAN."
+    },
+
+    "PORT_QOS_MAP_APPLY_NON_EXISTS_VLAN": {
+        "desc": "Configure port qos map entry on non exists VLAN.",
+        "eStr": "Invalid value"
     }
 }

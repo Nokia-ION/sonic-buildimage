@@ -10,6 +10,14 @@ module sonic-port-qos-map {
         prefix prt;
     }
 
+    import sonic-portchannel {
+        prefix lag;
+    }
+
+    import sonic-vlan {
+        prefix vlan;
+    }
+
     import sonic-tc-priority-group-map {
         prefix tpgm;
     }
@@ -52,6 +60,11 @@ module sonic-port-qos-map {
     description
         "Binds QoS maps and scheduler profiles to specific ports or globally.";
 
+    revision 2026-11-30 {
+        description
+            "Allow a PortChannel or a VLAN as the interface a binding is for.";
+    }
+
     revision 2019-05-15 {
         description
             "Initial revision.";
@@ -65,7 +78,7 @@ module sonic-port-qos-map {
 
             list PORT_QOS_MAP_LIST {
 
-                description "QoS map binding for a port or the global default.";
+                description "QoS map binding for a port, a PortChannel, a VLAN or the global default.";
 
                 key "ifname";
 
@@ -77,9 +90,15 @@ module sonic-port-qos-map {
                         type leafref {
                             path "/prt:sonic-port/prt:PORT/prt:PORT_LIST/prt:name";
                         }
+                        type leafref {
+                            path "/lag:sonic-portchannel/lag:PORTCHANNEL/lag:PORTCHANNEL_LIST/lag:name";
+                        }
+                        type leafref {
+                            path "/vlan:sonic-vlan/vlan:VLAN/vlan:VLAN_LIST/vlan:name";
+                        }
                     }
                     description
-                        "Reference of port or global on which QOS MAPS to be configured.";
+                        "Reference of port, PortChannel, VLAN or global on which QOS MAPS to be configured.";
                 }
 
                 leaf tc_to_pg_map {
