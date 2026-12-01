@@ -606,7 +606,7 @@ index 5f990524..264831a2 100644
 +
 +    static sai_object_id_t getQosMapOid(const string &table, const string &name)
 +    {
-+        return (*QosOrch::getTypeMap()[table])[name].m_saiObjId;
++        return (*QosOrch::getTypeMap()[table])[name].m_saiObjectId;
 +    }
 +
 +    static void setPortsTable(const string &table, const string &key, const vector<FieldValueTuple> &fvs, const string &op = "SET")
