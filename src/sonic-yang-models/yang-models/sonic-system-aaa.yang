@@ -13,6 +13,10 @@ module sonic-system-aaa {
 
     description "Authentication, Authorization, and Accounting (AAA) YANG module for SONiC OS.";
 
+    revision 2026-12-02 {
+        description "Accept per-server TACACS+ passkeys for a TACACS+ login.";
+    }
+
     revision 2021-10-12 {
         description "Add AAA authorization/accounting support.";
     }
@@ -47,7 +51,12 @@ module sonic-system-aaa {
                     default "local";
                 }
 
-                must 'not(./type = "authentication" and contains(./login, "tacacs+") and not(/tacacs:sonic-system-tacacs/tacacs:TACPLUS/tacacs:global/tacacs:passkey))' {
+                // A TACACS+ login needs the global passkey, or servers that
+                // each carry a passkey of their own.
+                must 'not(./type = "authentication" and contains(./login, "tacacs+") and ' +
+                     'not(/tacacs:sonic-system-tacacs/tacacs:TACPLUS/tacacs:global/tacacs:passkey) and ' +
+                     'not(/tacacs:sonic-system-tacacs/tacacs:TACPLUS_SERVER/tacacs:TACPLUS_SERVER_LIST and ' +
+                     'not(/tacacs:sonic-system-tacacs/tacacs:TACPLUS_SERVER/tacacs:TACPLUS_SERVER_LIST[not(tacacs:passkey)])))' {
                     error-message "Authentication with 'tacacs+' is not allowed when passkey not exists.";
                 }
 

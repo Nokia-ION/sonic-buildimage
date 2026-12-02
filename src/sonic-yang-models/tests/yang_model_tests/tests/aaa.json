@@ -24,5 +24,13 @@
     },
     "AAA_ACCOUNTING_TEST": {
         "desc": "Configure an accounting type in AAA table."
+    },
+
+    "AAA_AUTHENTICATION_TEST_TACACS_SERVER_PASSKEYS": {
+        "desc": "Configure tacacs in authentication type with a passkey on every TACPLUS_SERVER and no global passkey."
+    },
+    "AAA_AUTHENTICATION_TEST_TACACS_SERVER_WITHOUT_PASSKEY": {
+        "desc": "Configure tacacs in authentication type with a TACPLUS_SERVER that has no passkey and no global passkey.",
+        "eStr": ["Authentication with 'tacacs+' is not allowed when passkey not exists."]
     }
 }

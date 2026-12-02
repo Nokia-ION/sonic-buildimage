@@ -3800,6 +3800,9 @@ The method could be:
 -   tacacs+
 -   radius
 
+An authentication login with tacacs+ needs the global TACPLUS passkey, or
+TACPLUS_SERVER entries that each have a passkey.
+
 ```
 "AAA": {
     "authentication": {

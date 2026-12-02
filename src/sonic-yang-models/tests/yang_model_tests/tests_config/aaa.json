@@ -84,5 +84,54 @@
                 }]
             }
         }
+    },
+
+    "AAA_AUTHENTICATION_TEST_TACACS_SERVER_PASSKEYS": {
+        "sonic-system-aaa:sonic-system-aaa": {
+            "sonic-system-aaa:AAA": {
+                "AAA_LIST": [{
+                        "type": "authentication",
+                        "login": "tacacs+,local"
+                }]
+            }
+        },
+        "sonic-system-tacacs:sonic-system-tacacs": {
+            "sonic-system-tacacs:TACPLUS_SERVER": {
+                "TACPLUS_SERVER_LIST": [
+                    {
+                        "ipaddress": "10.0.0.8",
+                        "passkey": "server1key"
+                    },
+                    {
+                        "ipaddress": "10.0.0.9",
+                        "passkey": "server2key"
+                    }
+                ]
+            }
+        }
+    },
+
+    "AAA_AUTHENTICATION_TEST_TACACS_SERVER_WITHOUT_PASSKEY": {
+        "sonic-system-aaa:sonic-system-aaa": {
+            "sonic-system-aaa:AAA": {
+                "AAA_LIST": [{
+                        "type": "authentication",
+                        "login": "tacacs+,local"
+                }]
+            }
+        },
+        "sonic-system-tacacs:sonic-system-tacacs": {
+            "sonic-system-tacacs:TACPLUS_SERVER": {
+                "TACPLUS_SERVER_LIST": [
+                    {
+                        "ipaddress": "10.0.0.8",
+                        "passkey": "server1key"
+                    },
+                    {
+                        "ipaddress": "10.0.0.9"
+                    }
+                ]
+            }
+        }
     }
 }
