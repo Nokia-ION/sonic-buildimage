@@ -1,0 +1,79 @@
+module sonic-tc-uc-mc-queue-map {
+
+    yang-version 1.1;
+
+    namespace "http://github.com/sonic-net/sonic-tc-uc-mc-queue-map";
+
+    prefix tumqm;
+
+    organization
+        "SONiC";
+
+    contact
+        "SONiC";
+
+    description
+        "TC_TO_UC_MC_QUEUE_MAP yang Module for SONiC OS. Only translib writes
+        the table.";
+
+    revision 2023-11-21 {
+        description
+            "Initial revision.";
+    }
+
+    container sonic-tc-uc-mc-queue-map {
+
+        container TC_TO_UC_MC_QUEUE_MAP {
+
+            description "Maps traffic class to separate unicast and multicast egress queues.";
+
+            list TC_TO_UC_MC_QUEUE_MAP_LIST {
+
+                key "name";
+
+                description "A named traffic class to unicast and multicast queue map.";
+
+                leaf name {
+                    type string {
+                        // A letter or digit, then up to 31 letters, digits,
+                        // hyphens or underscores.
+                        pattern '[a-zA-Z0-9]{1}([-a-zA-Z0-9_]{0,31})' {
+                            error-message "Invalid TC to unicast and multicast queue map name";
+                            error-app-tag tc-uc-mc-queue-map-name-invalid;
+                        }
+                        length 1..32 {
+                            error-message "Invalid length for the TC to unicast and multicast queue map name";
+                            error-app-tag tc-uc-mc-queue-map-name-invalid-length;
+                        }
+                    }
+                    description "Name of the map.";
+                }
+
+                list TC_TO_UC_MC_QUEUE_MAP {
+
+                    key "prefix_tc";
+
+                    description
+                        "Single mapping entry, e.g. \"UNICAST:1\": \"7\" maps
+                        traffic class 1 to unicast queue 7.";
+
+                    leaf prefix_tc {
+                        type string;
+                        description "Queue type prefix and traffic class.";
+                    }
+
+                    leaf qindex {
+                        type string {
+                            // A queue index from 0 to 4999, without leading zeros.
+                            pattern "([1-4][0-9]{3}|[1-9][0-9]{2}|[1-9][0-9]|[0-9])" {
+                                error-message "Invalid queue index";
+                                error-app-tag queue-index-invalid;
+                            }
+                        }
+                        description "Egress queue index.";
+                    }
+                }
+            }
+        }
+    }
+}

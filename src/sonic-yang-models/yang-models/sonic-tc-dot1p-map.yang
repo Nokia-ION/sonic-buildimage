@@ -1,0 +1,83 @@
+module sonic-tc-dot1p-map {
+
+    yang-version 1.1;
+
+    namespace "http://github.com/sonic-net/sonic-tc-dot1p-map";
+
+    prefix tcdot1pm;
+
+    organization
+        "SONiC";
+
+    contact
+        "SONiC";
+
+    description
+        "TC_TO_DOT1P_MAP yang Module for SONiC OS. Only translib writes the
+        table.";
+
+    revision 2019-05-15 {
+        description
+            "Initial revision.";
+    }
+
+    container sonic-tc-dot1p-map {
+
+        container TC_TO_DOT1P_MAP {
+
+            description "Maps traffic class to DOT1P values for egress packet remarking.";
+
+            list TC_TO_DOT1P_MAP_LIST {
+
+                key "name";
+
+                description "A named traffic class to DOT1P remarking map.";
+
+                leaf name {
+                    type string {
+                        // A letter or digit, then up to 31 letters, digits,
+                        // hyphens or underscores.
+                        pattern '[a-zA-Z0-9]{1}([-a-zA-Z0-9_]{0,31})' {
+                            error-message "Invalid TC to DOT1P map name";
+                            error-app-tag tc-dot1p-map-name-invalid;
+                        }
+                        length 1..32 {
+                            error-message "Invalid length for the TC to DOT1P map name";
+                            error-app-tag tc-dot1p-map-name-invalid-length;
+                        }
+                    }
+                    description "Name of the TC to DOT1P map.";
+                }
+
+                list TC_TO_DOT1P_MAP {
+
+                    key "tc";
+
+                    description "Single mapping entry from a traffic class to a DOT1P value.";
+
+                    leaf tc {
+                        type string {
+                            // A traffic class of a single digit, 0 to 9.
+                            pattern "[0-9]?" {
+                                error-message "Invalid traffic class";
+                                error-app-tag tc-invalid;
+                            }
+                        }
+                        description "Source traffic class.";
+                    }
+
+                    leaf dot1p {
+                        type string {
+                            // A DOT1P priority of a single digit, 0 to 7.
+                            pattern "[0-7]?" {
+                                error-message "Invalid DOT1P priority";
+                                error-app-tag dot1p-invalid;
+                            }
+                        }
+                        description "DOT1P value (0-7) to remark on egress.";
+                    }
+                }
+            }
+        }
+    }
+}

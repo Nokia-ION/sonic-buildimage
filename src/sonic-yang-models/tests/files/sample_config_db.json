@@ -2541,6 +2541,77 @@
               "4": "4"
             }
         },
+
+        "TC_TO_DOT1P_MAP": {
+           "tc_to_dot1p_map1": {
+              "1": "1",
+              "2": "2"
+            }
+        },
+
+        "TC_TO_UC_MC_QUEUE_MAP": {
+           "tc_to_uc_mc_q_map1": {
+              "UNICAST:1": "1",
+              "MULTICAST:1": "9"
+            }
+        },
+
+        "QOS_FWD_GROUP": {
+            "BE1": {
+                "priority": "0",
+                "queue": "BE1"
+            },
+            "AF4": {
+                "priority": "4",
+                "ucast_queue": "AF4",
+                "mcast_queue": "AF4-MC"
+            }
+        },
+
+        "QOS_UMF_CLASSIFIER": {
+            "dscp_classifier": {
+                "type": "ipv4"
+            },
+            "pcp_classifier": {
+                "type": "ethernet"
+            }
+        },
+
+        "QOS_UMF_CLASSIFIER_TERM": {
+            "dscp_classifier|af4": {
+                "dscp_set": ["34", "36"]
+            },
+            "dscp_classifier|nc": {
+                "dscp": "48"
+            },
+            "pcp_classifier|be": {
+                "pcp": "0"
+            }
+        },
+
+        "QOS_UMF_SCHEDULER": {
+            "TEST@0": {
+                "cir": "125000000",
+                "cbs": "100000"
+            },
+            "TEST@0@BE1": {
+                "id": "BE1",
+                "input_type": "QUEUE",
+                "queue": "BE1",
+                "weight": "1"
+            }
+        },
+
+        "QOS_UMF_WRED_PROFILE": {
+            "Wred1": {
+                "min_threshold": "1024000",
+                "max_threshold": "8589934592",
+                "max_drop_probability_percent": "50",
+                "enable_ecn": "true",
+                "drop": "false"
+            }
+        },
+
         "VXLAN_TUNNEL": {
             "vtep1": {
                 "src_ip": "1.2.3.4"
@@ -2605,6 +2676,8 @@
                "dot1p_to_tc_map" : "Dot1p_to_tc_map1",
                "dscp_to_tc_map": "Dscp_to_tc_map1",
                "tc_to_dscp_map": "tc_to_dscp_map1",
+               "tc_to_dot1p_map": "tc_to_dot1p_map1",
+               "tc_to_uc_mc_queue_map": "tc_to_uc_mc_q_map1",
                "tc_to_queue_map": "tc_to_q_map1",
                "tc_to_pg_map": "tc_to_pg_map1",
                "pfc_to_queue_map": "pfc_prio_to_q_map1",

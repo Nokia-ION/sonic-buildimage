@@ -1,0 +1,81 @@
+module sonic-qos-umf-wred-profile {
+
+    yang-version 1.1;
+
+    namespace "http://github.com/sonic-net/sonic-qos-umf-wred-profile";
+
+    prefix quw;
+
+    organization
+        "SONiC";
+
+    contact
+        "SONiC";
+
+    description
+        "QOS_UMF_WRED_PROFILE yang Module for SONiC OS. Only translib writes
+        the table.";
+
+    revision 2026-09-29 {
+        description
+            "Initial revision.";
+    }
+
+    container sonic-qos-umf-wred-profile {
+
+        container QOS_UMF_WRED_PROFILE {
+
+            description
+                "The OpenConfig uniform WRED settings behind each WRED_PROFILE
+                entry of the same name. orchagent reads the WRED_PROFILE
+                thresholds as int, so a larger OpenConfig threshold is clamped
+                there and kept exactly here, together with drop and enable-ecn,
+                which WRED_PROFILE cannot tell apart once ECN marking is on.";
+
+            list QOS_UMF_WRED_PROFILE_LIST {
+
+                key "name";
+
+                description "OpenConfig settings of one WRED_PROFILE entry.";
+
+                // Not a leafref to WRED_PROFILE: config qos clear and reload
+                // delete WRED_PROFILE but leave this table, and a saved config
+                // with a dangling reference would then fail config reload.
+                leaf name {
+                    type string;
+                    description "Name of the WRED_PROFILE entry.";
+                }
+
+                leaf min_threshold {
+                    type uint64;
+                    description "OpenConfig minimum threshold.";
+                }
+
+                leaf max_threshold {
+                    type uint64;
+                    description "OpenConfig maximum threshold.";
+                }
+
+                leaf max_drop_probability_percent {
+                    type uint8 {
+                        range 0..100 {
+                            error-message "Invalid maximum drop probability";
+                            error-app-tag umf-wred-drop-probability-invalid;
+                        }
+                    }
+                    description "OpenConfig maximum drop probability.";
+                }
+
+                leaf enable_ecn {
+                    type boolean;
+                    description "OpenConfig enable-ecn.";
+                }
+
+                leaf drop {
+                    type boolean;
+                    description "OpenConfig drop.";
+                }
+            }
+        }
+    }
+}

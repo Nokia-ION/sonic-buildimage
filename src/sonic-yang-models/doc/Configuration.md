@@ -72,15 +72,21 @@
   * [Scheduler](#scheduler)
   * [Port QoS Map](#port-qos-map)
   * [Queue](#queue)
+  * [QoS forwarding group](#qos-forwarding-group)
+  * [QoS UMF classifier](#qos-umf-classifier)
+  * [QoS UMF scheduler](#qos-umf-scheduler)
+  * [QoS UMF WRED profile](#qos-umf-wred-profile)
   * [Syslog Global Configuration](#syslog-global-configuration)
   * [Syslog Servers](#syslog-servers)
   * [Sflow](#sflow)
   * [Restapi](#restapi)
   * [System Port](#system-port)
   * [Tacplus Server](#tacplus-server)
+  * [TC to DOT1P map](#tc-to-dot1p-map)
   * [TC to DSCP map](#tc-to-dscp-map)
   * [TC to Priority group map](#tc-to-priority-group-map)
   * [TC to Queue map](#tc-to-queue-map)
+  * [TC to unicast and multicast queue map](#tc-to-unicast-and-multicast-queue-map)
   * [Telemetry](#telemetry)
   * [Telemetry client](#telemetry-client)
   * [Tunnel](#tunnel)
@@ -2559,6 +2565,8 @@ The SAG table defines the global MAC address configuration for static-anycast-ga
         "dscp_to_tc_map": "AZURE",
         "dscp_to_fc_map": "AZURE",
         "exp_to_fc_map": "AZURE",
+        "tc_to_dot1p_map": "AZURE",
+        "tc_to_uc_mc_queue_map": "global_tc_to_uc_mc_queue_map",
         "scheduler": "scheduler.port"
     }
   }
@@ -2578,6 +2586,101 @@ The SAG table defines the global MAC address configuration for static-anycast-ga
     },
     "Ethernet56|6": {
         "scheduler": "scheduler.0"
+    }
+  }
+}
+```
+
+### QoS forwarding group
+
+OpenConfig forwarding groups, written by the management framework. Each
+group names its traffic class and output queues.
+
+```
+{
+"QOS_FWD_GROUP": {
+    "BE1": {
+        "priority": "0",
+        "queue": "BE1"
+    },
+    "AF4": {
+        "priority": "4",
+        "ucast_queue": "AF4",
+        "mcast_queue": "AF4-MC"
+    }
+  }
+}
+```
+
+### QoS UMF classifier
+
+OpenConfig classifiers, written by the management framework. A classifier
+backed by DSCP_TO_TC_MAP or DOT1P_TO_TC_MAP records its terms in
+QOS_UMF_CLASSIFIER_TERM, keyed by classifier name and term id, since the
+maps keep only value to traffic class pairs.
+
+```
+{
+"QOS_UMF_CLASSIFIER": {
+    "dscp-classifier": {
+        "type": "ipv4"
+    },
+    "pcp-classifier": {
+        "type": "ethernet"
+    }
+  },
+"QOS_UMF_CLASSIFIER_TERM": {
+    "dscp-classifier|af4": {
+        "dscp_set": ["34", "36"]
+    },
+    "dscp-classifier|nc": {
+        "dscp": "48"
+    },
+    "pcp-classifier|be": {
+        "pcp": "0"
+    }
+  }
+}
+```
+
+### QoS UMF scheduler
+
+The OpenConfig scheduler input behind each SCHEDULER entry of the same name,
+written by the management framework. A port shaper keeps its committed rate
+(cir, in bytes per second) and burst (cbs, in bytes) here, as SAI takes no
+minimum bandwidth on a port.
+
+```
+{
+"QOS_UMF_SCHEDULER": {
+    "port-policy@0": {
+        "cir": "125000000",
+        "cbs": "100000"
+    },
+    "port-policy@0@BE1": {
+        "id": "BE1",
+        "input_type": "QUEUE",
+        "queue": "BE1",
+        "weight": "1"
+    }
+  }
+}
+```
+
+### QoS UMF WRED profile
+
+The OpenConfig uniform WRED settings behind each WRED_PROFILE entry of the
+same name, written by the management framework. Thresholds are in bytes.
+
+```
+{
+"QOS_UMF_WRED_PROFILE": {
+    "wred-profile": {
+        "min_threshold": "1048576",
+        "max_threshold": "8589934592",
+        "max_drop_probability_percent": "10",
+        "enable_ecn": "true",
+        "drop": "false"
     }
   }
 }
@@ -2815,6 +2918,23 @@ and is listed in this table.
 }
 ```
 
+### TC to DOT1P map
+
+Traffic class to DOT1P values for egress remarking, written by the
+management framework.
+
+```
+{
+"TC_TO_DOT1P_MAP": {
+    "AZURE": {
+        "0": "0",
+        "4": "4",
+        "6": "6"
+    }
+  }
+}
+```
+
 ### TC to DSCP map
 
 ```json
@@ -2864,6 +2984,22 @@ and is listed in this table.
         "4": "4",
         "7": "7",
         "6": "6"
+    }
+  }
+}
+```
+
+### TC to unicast and multicast queue map
+
+Traffic class to separate unicast and multicast egress queues, written by the
+management framework. Each key is UNICAST or MULTICAST and a traffic class.
+
+```
+{
+"TC_TO_UC_MC_QUEUE_MAP": {
+    "global_tc_to_uc_mc_queue_map": {
+        "UNICAST:4": "4",
+        "MULTICAST:4": "12"
     }
   }
 }

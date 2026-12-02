@@ -1,0 +1,55 @@
+{
+    "QOS_UMF_SCHEDULER_VALID": {
+        "desc": "Configure the OpenConfig inputs of schedulers and the committed rate of a port shaper."
+    },
+
+    "QOS_UMF_SCHEDULER_INVALID_INPUT_TYPE": {
+        "desc": "Configure an unknown OpenConfig input type.",
+        "eStrKey": "InvalidValue"
+    },
+
+    "QOS_UMF_CLASSIFIER_VALID": {
+        "desc": "Configure OpenConfig classifiers and their terms."
+    },
+
+    "QOS_UMF_CLASSIFIER_TERM_INVALID_DSCP": {
+        "desc": "Configure an out of range DSCP in a classifier term.",
+        "eStr": ["Invalid DSCP"]
+    },
+
+    "QOS_UMF_WRED_PROFILE_VALID": {
+        "desc": "Configure the OpenConfig settings of a WRED profile."
+    },
+
+    "QOS_UMF_WRED_PROFILE_INVALID_DROP_PROBABILITY": {
+        "desc": "Configure an out of range drop probability.",
+        "eStr": ["Invalid maximum drop probability"]
+    },
+
+    "QOS_FWD_GROUP_VALID": {
+        "desc": "Configure OpenConfig forwarding groups."
+    },
+
+    "QOS_FWD_GROUP_INVALID_PRIORITY": {
+        "desc": "Configure an invalid forwarding group priority.",
+        "eStr": ["Invalid priority"]
+    },
+
+    "TC_TO_DOT1P_MAP_APPLY_TO_PORT": {
+        "desc": "Configure a traffic class to DOT1P map and bind it to a port."
+    },
+
+    "TC_TO_DOT1P_MAP_INVALID_DOT1P": {
+        "desc": "Configure a traffic class to DOT1P map with an invalid DOT1P.",
+        "eStr": ["Invalid DOT1P priority"]
+    },
+
+    "PORT_QOS_MAP_APPLY_NON_EXISTS_TC_TO_DOT1P_MAP": {
+        "desc": "Bind a traffic class to DOT1P map that does not exist to a port.",
+        "eStrKey": "LeafRef"
+    },
+
+    "TC_TO_UC_MC_QUEUE_MAP_APPLY_TO_PORT": {
+        "desc": "Configure a traffic class to unicast and multicast queue map and bind it to a port."
+    }
+}

@@ -1,0 +1,299 @@
+{
+    "QOS_UMF_SCHEDULER_VALID": {
+        "sonic-qos-umf-scheduler:sonic-qos-umf-scheduler": {
+            "sonic-qos-umf-scheduler:QOS_UMF_SCHEDULER": {
+                "QOS_UMF_SCHEDULER_LIST": [
+                    {
+                        "name": "sp1@0",
+                        "cir": "125000000",
+                        "cbs": 100000
+                    },
+                    {
+                        "name": "sp1@0@BE1",
+                        "id": "BE1",
+                        "queue": "BE1",
+                        "input_type": "QUEUE",
+                        "weight": "10"
+                    },
+                    {
+                        "name": "sp1@0@NC1",
+                        "id": "NC1",
+                        "queue": "NC1",
+                        "input_type": "QUEUE"
+                    }
+                ]
+            }
+        }
+    },
+
+    "QOS_UMF_SCHEDULER_INVALID_INPUT_TYPE": {
+        "sonic-qos-umf-scheduler:sonic-qos-umf-scheduler": {
+            "sonic-qos-umf-scheduler:QOS_UMF_SCHEDULER": {
+                "QOS_UMF_SCHEDULER_LIST": [
+                    {
+                        "name": "sp1@0",
+                        "id": "BE1",
+                        "queue": "BE1",
+                        "input_type": "PORT"
+                    }
+                ]
+            }
+        }
+    },
+
+    "QOS_UMF_CLASSIFIER_VALID": {
+        "sonic-qos-umf-classifier:sonic-qos-umf-classifier": {
+            "sonic-qos-umf-classifier:QOS_UMF_CLASSIFIER": {
+                "QOS_UMF_CLASSIFIER_LIST": [
+                    {
+                        "name": "dscp_cls",
+                        "type": "ipv4"
+                    },
+                    {
+                        "name": "pcp_cls",
+                        "type": "ethernet"
+                    }
+                ]
+            },
+            "sonic-qos-umf-classifier:QOS_UMF_CLASSIFIER_TERM": {
+                "QOS_UMF_CLASSIFIER_TERM_LIST": [
+                    {
+                        "name": "dscp_cls",
+                        "id": "0",
+                        "dscp": 56
+                    },
+                    {
+                        "name": "dscp_cls",
+                        "id": "1",
+                        "dscp_set": [0, 8, 16]
+                    },
+                    {
+                        "name": "pcp_cls",
+                        "id": "0",
+                        "pcp": 7
+                    }
+                ]
+            }
+        }
+    },
+
+    "QOS_UMF_CLASSIFIER_TERM_INVALID_DSCP": {
+        "sonic-qos-umf-classifier:sonic-qos-umf-classifier": {
+            "sonic-qos-umf-classifier:QOS_UMF_CLASSIFIER_TERM": {
+                "QOS_UMF_CLASSIFIER_TERM_LIST": [
+                    {
+                        "name": "dscp_cls",
+                        "id": "0",
+                        "dscp": 64
+                    }
+                ]
+            }
+        }
+    },
+
+    "QOS_UMF_WRED_PROFILE_VALID": {
+        "sonic-qos-umf-wred-profile:sonic-qos-umf-wred-profile": {
+            "sonic-qos-umf-wred-profile:QOS_UMF_WRED_PROFILE": {
+                "QOS_UMF_WRED_PROFILE_LIST": [
+                    {
+                        "name": "wred1",
+                        "min_threshold": "4294967296",
+                        "max_threshold": "8589934592",
+                        "max_drop_probability_percent": 50,
+                        "enable_ecn": true,
+                        "drop": false
+                    }
+                ]
+            }
+        }
+    },
+
+    "QOS_UMF_WRED_PROFILE_INVALID_DROP_PROBABILITY": {
+        "sonic-qos-umf-wred-profile:sonic-qos-umf-wred-profile": {
+            "sonic-qos-umf-wred-profile:QOS_UMF_WRED_PROFILE": {
+                "QOS_UMF_WRED_PROFILE_LIST": [
+                    {
+                        "name": "wred1",
+                        "max_drop_probability_percent": 101
+                    }
+                ]
+            }
+        }
+    },
+
+    "QOS_FWD_GROUP_VALID": {
+        "sonic-qos-fwd-group:sonic-qos-fwd-group": {
+            "sonic-qos-fwd-group:QOS_FWD_GROUP": {
+                "QOS_FWD_GROUP_LIST": [
+                    {
+                        "name": "NC1",
+                        "priority": "6",
+                        "queue": "NC1"
+                    },
+                    {
+                        "name": "BE1",
+                        "priority": "0",
+                        "ucast_queue": "BE1",
+                        "mcast_queue": "BE1_MC"
+                    }
+                ]
+            }
+        }
+    },
+
+    "QOS_FWD_GROUP_INVALID_PRIORITY": {
+        "sonic-qos-fwd-group:sonic-qos-fwd-group": {
+            "sonic-qos-fwd-group:QOS_FWD_GROUP": {
+                "QOS_FWD_GROUP_LIST": [
+                    {
+                        "name": "NC1",
+                        "priority": "10"
+                    }
+                ]
+            }
+        }
+    },
+
+    "TC_TO_DOT1P_MAP_APPLY_TO_PORT": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth0",
+                        "description": "Ethernet0",
+                        "lanes": "65",
+                        "mtu": "9000",
+                        "name": "Ethernet0",
+                        "tpid": "0x8100",
+                        "speed": "25000"
+                    }
+                ]
+            }
+        },
+        "sonic-tc-dot1p-map:sonic-tc-dot1p-map": {
+            "sonic-tc-dot1p-map:TC_TO_DOT1P_MAP": {
+                "TC_TO_DOT1P_MAP_LIST": [
+                    {
+                        "name": "rw1",
+                        "TC_TO_DOT1P_MAP": [
+                            {
+                                "tc": "0",
+                                "dot1p": "1"
+                            },
+                            {
+                                "tc": "6",
+                                "dot1p": "7"
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        "sonic-port-qos-map:sonic-port-qos-map": {
+            "sonic-port-qos-map:PORT_QOS_MAP": {
+                "PORT_QOS_MAP_LIST": [
+                    {
+                        "ifname": "Ethernet0",
+                        "tc_to_dot1p_map": "rw1"
+                    }
+                ]
+            }
+        }
+    },
+
+    "TC_TO_DOT1P_MAP_INVALID_DOT1P": {
+        "sonic-tc-dot1p-map:sonic-tc-dot1p-map": {
+            "sonic-tc-dot1p-map:TC_TO_DOT1P_MAP": {
+                "TC_TO_DOT1P_MAP_LIST": [
+                    {
+                        "name": "rw1",
+                        "TC_TO_DOT1P_MAP": [
+                            {
+                                "tc": "0",
+                                "dot1p": "8"
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "PORT_QOS_MAP_APPLY_NON_EXISTS_TC_TO_DOT1P_MAP": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth0",
+                        "description": "Ethernet0",
+                        "lanes": "65",
+                        "mtu": "9000",
+                        "name": "Ethernet0",
+                        "tpid": "0x8100",
+                        "speed": "25000"
+                    }
+                ]
+            }
+        },
+        "sonic-port-qos-map:sonic-port-qos-map": {
+            "sonic-port-qos-map:PORT_QOS_MAP": {
+                "PORT_QOS_MAP_LIST": [
+                    {
+                        "ifname": "Ethernet0",
+                        "tc_to_dot1p_map": "rw_missing"
+                    }
+                ]
+            }
+        }
+    },
+
+    "TC_TO_UC_MC_QUEUE_MAP_APPLY_TO_PORT": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth0",
+                        "description": "Ethernet0",
+                        "lanes": "65",
+                        "mtu": "9000",
+                        "name": "Ethernet0",
+                        "tpid": "0x8100",
+                        "speed": "25000"
+                    }
+                ]
+            }
+        },
+        "sonic-tc-uc-mc-queue-map:sonic-tc-uc-mc-queue-map": {
+            "sonic-tc-uc-mc-queue-map:TC_TO_UC_MC_QUEUE_MAP": {
+                "TC_TO_UC_MC_QUEUE_MAP_LIST": [
+                    {
+                        "name": "global_tc_to_uc_mc_queue_map",
+                        "TC_TO_UC_MC_QUEUE_MAP": [
+                            {
+                                "prefix_tc": "UNICAST:0",
+                                "qindex": "0"
+                            },
+                            {
+                                "prefix_tc": "MULTICAST:0",
+                                "qindex": "8"
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        "sonic-port-qos-map:sonic-port-qos-map": {
+            "sonic-port-qos-map:PORT_QOS_MAP": {
+                "PORT_QOS_MAP_LIST": [
+                    {
+                        "ifname": "Ethernet0",
+                        "tc_to_uc_mc_queue_map": "global_tc_to_uc_mc_queue_map"
+                    }
+                ]
+            }
+        }
+    }
+}

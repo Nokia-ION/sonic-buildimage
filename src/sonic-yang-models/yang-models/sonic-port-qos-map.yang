@@ -50,6 +50,13 @@ module sonic-port-qos-map {
         prefix tdm;
     }
 
+    import sonic-tc-dot1p-map {
+        prefix tcdot1pm;
+    }
+
+    import sonic-tc-uc-mc-queue-map {
+        prefix tumqm;
+    }
 
     organization
         "SONiC";
@@ -59,6 +66,12 @@ module sonic-port-qos-map {
 
     description
         "Binds QoS maps and scheduler profiles to specific ports or globally.";
+
+    revision 2026-12-01 {
+        description
+            "Add the TC to DOT1P map and the TC to unicast and multicast queue
+            map that translib binds.";
+    }
 
     revision 2026-11-30 {
         description
@@ -157,6 +170,20 @@ module sonic-port-qos-map {
                         path "/tdm:sonic-tc-dscp-map/tdm:TC_TO_DSCP_MAP/tdm:TC_TO_DSCP_MAP_LIST/tdm:name";
                     }
                     description "Reference to a traffic class to DSCP remarking map.";
+                }
+
+                leaf tc_to_dot1p_map {
+                    type leafref {
+                        path "/tcdot1pm:sonic-tc-dot1p-map/tcdot1pm:TC_TO_DOT1P_MAP/tcdot1pm:TC_TO_DOT1P_MAP_LIST/tcdot1pm:name";
+                    }
+                    description "Reference to a traffic class to DOT1P remarking map.";
+                }
+
+                leaf tc_to_uc_mc_queue_map {
+                    type leafref {
+                        path "/tumqm:sonic-tc-uc-mc-queue-map/tumqm:TC_TO_UC_MC_QUEUE_MAP/tumqm:TC_TO_UC_MC_QUEUE_MAP_LIST/tumqm:name";
+                    }
+                    description "Reference to a traffic class to unicast and multicast egress queue map.";
                 }
 
 

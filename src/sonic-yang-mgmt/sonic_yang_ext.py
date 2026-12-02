@@ -26,6 +26,8 @@ Type_1_list_maps_model = [
     'CABLE_LENGTH_LIST',
     'MPLS_TC_TO_TC_MAP_LIST',
     'TC_TO_DSCP_MAP_LIST',
+    'TC_TO_DOT1P_MAP_LIST',
+    'TC_TO_UC_MC_QUEUE_MAP_LIST',
 ]
 
 DATA_NODE_TYPES = (

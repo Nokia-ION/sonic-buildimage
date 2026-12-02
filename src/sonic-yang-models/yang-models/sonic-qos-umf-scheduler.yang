@@ -1,0 +1,102 @@
+module sonic-qos-umf-scheduler {
+
+    yang-version 1.1;
+
+    namespace "http://github.com/sonic-net/sonic-qos-umf-scheduler";
+
+    prefix qus;
+
+    organization
+        "SONiC";
+
+    contact
+        "SONiC";
+
+    description
+        "QOS_UMF_SCHEDULER yang Module for SONiC OS. Only translib writes the
+        table.";
+
+    revision 2026-12-01 {
+        description
+            "Add the committed rate of a port shaper.";
+    }
+
+    revision 2026-09-28 {
+        description
+            "Initial revision.";
+    }
+
+    container sonic-qos-umf-scheduler {
+
+        container QOS_UMF_SCHEDULER {
+
+            description
+                "The OpenConfig scheduler input behind each SCHEDULER entry of
+                the same name. orchagent takes only SAI scheduler attributes in
+                SCHEDULER, so the input, and the weight of a strict scheduler,
+                which SAI does not take, are kept here. So is the committed rate
+                of a port shaper, as SAI takes no minimum bandwidth on a port.";
+
+            list QOS_UMF_SCHEDULER_LIST {
+
+                key "name";
+
+                description "OpenConfig settings of one SCHEDULER entry.";
+
+                // Not a leafref to SCHEDULER: config qos clear and reload
+                // delete SCHEDULER but leave this table, and a saved config
+                // with a dangling reference would then fail config reload.
+                leaf name {
+                    type string;
+                    description "Name of the SCHEDULER entry.";
+                }
+
+                leaf id {
+                    type string {
+                        length 1..64 {
+                            error-message "Invalid scheduler input id length";
+                            error-app-tag umf-sched-input-id-invalid-length;
+                        }
+                    }
+                    description "OpenConfig scheduler input id.";
+                }
+
+                leaf queue {
+                    type string {
+                        length 1..64 {
+                            error-message "Invalid scheduler input queue length";
+                            error-app-tag umf-sched-input-queue-invalid-length;
+                        }
+                    }
+                    description "OpenConfig queue the input names.";
+                }
+
+                leaf input_type {
+                    type enumeration {
+                        enum QUEUE;
+                        enum IN_PROFILE;
+                        enum OUT_PROFILE;
+                    }
+                    description "OpenConfig input type.";
+                }
+
+                leaf weight {
+                    type uint64;
+                    description "OpenConfig input weight.";
+                }
+
+                leaf cir {
+                    type uint64;
+                    units Bps;
+                    description "Committed rate of a port shaper.";
+                }
+
+                leaf cbs {
+                    type uint32;
+                    units bytes;
+                    description "Committed burst size of a port shaper.";
+                }
+            }
+        }
+    }
+}

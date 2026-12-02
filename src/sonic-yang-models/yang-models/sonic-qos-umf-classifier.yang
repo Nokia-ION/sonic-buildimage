@@ -1,0 +1,125 @@
+module sonic-qos-umf-classifier {
+
+    yang-version 1.1;
+
+    namespace "http://github.com/sonic-net/sonic-qos-umf-classifier";
+
+    prefix qucls;
+
+    organization
+        "SONiC";
+
+    contact
+        "SONiC";
+
+    description
+        "QOS_UMF_CLASSIFIER yang Module for SONiC OS. Only translib writes the
+        tables.";
+
+    revision 2026-11-24 {
+        description
+            "Record the terms of a classifier held in DOT1P_TO_TC_MAP, and the
+            ethernet classifier type.";
+    }
+
+    revision 2026-09-28 {
+        description
+            "Add QOS_UMF_CLASSIFIER_TERM, the terms of a DSCP classifier.";
+    }
+
+    revision 2021-04-21 {
+        description
+            "Initial revision.";
+    }
+
+    container sonic-qos-umf-classifier {
+
+        container QOS_UMF_CLASSIFIER {
+
+            description "OpenConfig classifiers.";
+
+            list QOS_UMF_CLASSIFIER_LIST {
+
+                key "name";
+
+                description "List of classifiers";
+
+                // Not a leafref: a classifier is held in DSCP_TO_TC_MAP,
+                // DOT1P_TO_TC_MAP or ACL_TABLE, and a PCP classifier in no
+                // other table until a term assigns it a forwarding group.
+                leaf name {
+                    type string;
+                    description "Classifier name.";
+                }
+
+                leaf type {
+                    type enumeration {
+                        enum ipv4;
+                        enum ipv6;
+                        enum ethernet;
+                    }
+                    description "Classifier type.";
+                }
+            }
+        }
+
+        container QOS_UMF_CLASSIFIER_TERM {
+
+            description "Terms of OpenConfig classifiers.";
+
+            list QOS_UMF_CLASSIFIER_TERM_LIST {
+
+                key "name id";
+
+                description
+                    "Terms of a classifier held in DSCP_TO_TC_MAP or
+                    DOT1P_TO_TC_MAP. The maps keep only value to traffic class
+                    pairs; this records which term named which DSCP or PCP
+                    values, and through which leaf.";
+
+                // Not a leafref to QOS_UMF_CLASSIFIER: deleting a classifier
+                // held in ACL_TABLE removes its QOS_UMF_CLASSIFIER entry but
+                // not the terms recorded while it was a DSCP classifier.
+                leaf name {
+                    type string;
+                    description "Classifier name.";
+                }
+
+                leaf id {
+                    type string;
+                    description "Term id.";
+                }
+
+                leaf dscp {
+                    type uint8 {
+                        range "0..63" {
+                            error-message "Invalid DSCP";
+                            error-app-tag umf-term-dscp-invalid;
+                        }
+                    }
+                    description "DSCP value the term matches.";
+                }
+
+                leaf-list dscp_set {
+                    type uint8 {
+                        range "0..63" {
+                            error-message "Invalid DSCP in DSCP set";
+                            error-app-tag umf-term-dscp-set-invalid;
+                        }
+                    }
+                    description "DSCP values the term matches.";
+                }
+
+                leaf pcp {
+                    type uint8 {
+                        range "0..7" {
+                            error-message "Invalid PCP";
+                            error-app-tag umf-term-pcp-invalid;
+                        }
+                    }
+                    description "PCP value the term matches.";
+                }
+            }
+        }
+    }
+}
