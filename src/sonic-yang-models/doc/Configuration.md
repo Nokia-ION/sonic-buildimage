@@ -493,6 +493,23 @@ one range, written as `<lower>-<higher>`.
 }
 ```
 
+***ACL set name configuration example***
+
+The **ACL_SET_NAME** table keeps the OpenConfig acl-set name of each ACL table
+written over OpenConfig, keyed by the ACL_TABLE name. Only translib writes the
+table. The ACL_TABLE key has the dashes and spaces of the name replaced, so the
+name a client used cannot be recovered from the key.
+
+```
+{
+    "ACL_SET_NAME": {
+        "MY_ACL_ACL_IPV4": {
+            "NAME": "MY-ACL"
+        }
+    }
+}
+```
+
 ### BGP BBR
 
 The **BGP_BBR** table contains device-level BBR state.

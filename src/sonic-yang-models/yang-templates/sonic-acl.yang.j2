@@ -700,6 +700,48 @@ module sonic-acl {
 			/* end of ACL_RULE_PORT_SET_LIST */
 		}
 		/* end of container ACL_RULE_PORT_SET */
+
+		container ACL_SET_NAME {
+
+			description
+				"OpenConfig acl-set names of ACL tables, one entry for each
+				table written over OpenConfig. Only translib writes the table.
+				The ACL_TABLE key has the dashes and spaces of the name
+				replaced, and the name is not kept on ACL_TABLE, because
+				orchagent refuses a table that carries a field it does not
+				know.";
+
+			list ACL_SET_NAME_LIST {
+
+				key "aclname";
+
+				description "The OpenConfig acl-set name of one ACL table.";
+
+				leaf aclname {
+					type string {
+						// A letter or digit, then 1 to 63 letters, digits,
+						// hyphens or underscores.
+						pattern '[a-zA-Z0-9]{1}([-a-zA-Z0-9_]{1,63})' {
+							error-message "Invalid ACL table name";
+							error-app-tag aclname-invalid;
+						}
+					}
+					description "ACL_TABLE name.";
+				}
+
+				leaf NAME {
+					type string {
+						length 1..255 {
+							error-message "Invalid length for the acl-set name";
+							error-app-tag acl-set-name-invalid-length;
+						}
+					}
+					description "acl-set name as the client wrote it.";
+				}
+			}
+			/* end of ACL_SET_NAME_LIST */
+		}
+		/* end of container ACL_SET_NAME */
 	}
     /* end of container sonic-acl */
 }

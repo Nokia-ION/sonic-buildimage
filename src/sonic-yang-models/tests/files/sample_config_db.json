@@ -1149,6 +1149,11 @@
                 "DST_PORT_SET": "WEB-PORTS"
             }
         },
+        "ACL_SET_NAME": {
+            "DATAACL": {
+                "NAME": "DATA-ACL"
+            }
+        },
         "ACL_TABLE": {
             "V4-ACL-TABLE": {
                 "type": "L3",

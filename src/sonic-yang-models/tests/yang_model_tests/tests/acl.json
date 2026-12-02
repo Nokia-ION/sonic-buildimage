@@ -320,5 +320,13 @@
     "ACL_RULE_PORT_SET_NON_EXISTS_PORT_SET": {
         "desc": "Refer a rule to a port set that does not exist.",
         "eStrKey": "LeafRef"
+    },
+
+    "ACL_SET_NAME_VALID": {
+        "desc": "Record the OpenConfig acl-set names of ACL tables."
+    },
+    "ACL_SET_NAME_INVALID_NAME_LENGTH": {
+        "desc": "Record an empty acl-set name.",
+        "eStr": ["Invalid length for the acl-set name"]
     }
 }

@@ -3203,5 +3203,35 @@
                 ]
             }
         }
+    },
+
+    "ACL_SET_NAME_VALID": {
+        "sonic-acl:sonic-acl": {
+            "sonic-acl:ACL_SET_NAME": {
+                "ACL_SET_NAME_LIST": [
+                    {
+                        "aclname": "MY_ACL_ACL_IPV4",
+                        "NAME": "MY-ACL"
+                    },
+                    {
+                        "aclname": "EDGE_FILTER_ACL_IPV6",
+                        "NAME": "EDGE FILTER"
+                    }
+                ]
+            }
+        }
+    },
+
+    "ACL_SET_NAME_INVALID_NAME_LENGTH": {
+        "sonic-acl:sonic-acl": {
+            "sonic-acl:ACL_SET_NAME": {
+                "ACL_SET_NAME_LIST": [
+                    {
+                        "aclname": "MY_ACL_ACL_IPV4",
+                        "NAME": ""
+                    }
+                ]
+            }
+        }
     }
 }
