@@ -459,6 +459,42 @@ from the ingress port's effective `DSCP_TO_TC_MAP`. The egress port's
 `TC_TO_QUEUE_MAP` determines the queue. Update the rule's `TC_ACTION` if that
 DSCP-to-TC mapping changes.
 
+***ACL policing configuration example***
+
+A rule polices the packets it matches with the **POLICER** named in its
+POLICER_ACTION. The policer must exist, and the ACL table type must list
+POLICER_ACTION among its ACTIONS.
+
+```
+{
+    "ACL_TABLE_TYPE": {
+        "QOS_POLICER_V4": {
+            "MATCHES": ["DSCP"],
+            "ACTIONS": ["PACKET_ACTION", "POLICER_ACTION", "COUNTER"],
+            "BIND_POINTS": ["PORT"]
+        }
+    },
+    "ACL_TABLE": {
+        "QOS-POLICER": {
+            "POLICY_DESC": "Police AF4",
+            "TYPE": "QOS_POLICER_V4",
+            "STAGE": "INGRESS",
+            "PORTS": [
+                "Ethernet0"
+            ]
+        }
+    },
+    "ACL_RULE": {
+        "QOS-POLICER|RULE_AF4": {
+            "PRIORITY": "100",
+            "DSCP": "34",
+            "PACKET_ACTION": "FORWARD",
+            "POLICER_ACTION": "AF4-POLICER"
+        }
+    }
+}
+```
+
 ***ACL port set configuration example***
 
 The **ACL_PORT_SET** table holds named L4 port sets, and **ACL_RULE_PORT_SET**
@@ -2429,9 +2465,9 @@ Key to the table defines policer name Below are the fields
 -   meter_type - Mandatory field. Defines how the metering is done. values - bytes, packets
 -   mode - Mandatory field. Defines one of the three modes support. values - sr_tcm, tr_tcm, storm
 -   cir  - Committed information rate bytes/sec or packets/sec based on meter_type
--   cbs - Committed burst size in bytes or packets based on meter_type
--   pir - Peak information rate in bytes/sec or packets/sec based on meter_type
--   pbs - Peak burst size in bytes or packets based on meter_type
+-   cbs - Committed burst size in bytes or packets based on meter_type. It needs a cir, and is not compared with it, as a burst size and a rate have different units
+-   pir - Peak information rate in bytes/sec or packets/sec based on meter_type. It needs a cir and cannot be below it
+-   pbs - Peak burst size in bytes or packets based on meter_type. The two buckets are independent, so it can be below cbs
 -   color - Defines the color source for the policer. values - aware, blind
 -   red_packet_action - Defines the action to be taken for red color packets
 -   yellow_packet_action - Defines the action to be taken for yellow color packets

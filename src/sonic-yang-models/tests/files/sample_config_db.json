@@ -379,6 +379,13 @@
                 "BTH_OPCODE": "0x11/0xbf",
                 "AETH_SYNDROME": "0x60/0x60"
             },
+            "DATAACL|RULE2": {
+                "PRIORITY": "998",
+                "PACKET_ACTION": "FORWARD",
+                "POLICER_ACTION": "everflow_static_policer",
+                "IP_TYPE": "IPv4ANY",
+                "SRC_IP": "2.2.2.2/32"
+            },
             "DATAACL|RULE0": {
                 "PRIORITY": "999",
                 "PACKET_ACTION": "FORWARD",
@@ -3016,7 +3023,8 @@
                  ],
                  "ACTIONS": [
                      "PACKET_ACTION",
-                     "MIRROR_INGRESS_ACTION"
+                     "MIRROR_INGRESS_ACTION",
+                     "POLICER_ACTION"
                  ],
                  "BIND_POINTS": [
                      "PORT",

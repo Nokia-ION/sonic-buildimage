@@ -3233,5 +3233,124 @@
                 ]
             }
         }
+    },
+
+    "ACL_RULE_VALID_POLICER_ACTION": {
+        "sonic-acl:sonic-acl": {
+            "sonic-acl:ACL_RULE": {
+                "ACL_RULE_LIST": [
+                    {
+                        "ACL_TABLE_NAME": "QOS-POLICER",
+                        "PACKET_ACTION": "FORWARD",
+                        "POLICER_ACTION": "AF4-POLICER",
+                        "PRIORITY": 100,
+                        "RULE_NAME": "RULE_AF4",
+                        "DSCP": 34
+                    }
+                ]
+            },
+            "sonic-acl:ACL_TABLE": {
+                "ACL_TABLE_LIST": [
+                    {
+                        "ACL_TABLE_NAME": "QOS-POLICER",
+                        "policy_desc": "Police AF4",
+                        "ports": ["Ethernet0"],
+                        "stage": "INGRESS",
+                        "type": "QOS_POLICER_V4"
+                    }
+                ]
+            },
+            "sonic-acl:ACL_TABLE_TYPE": {
+                "ACL_TABLE_TYPE_LIST": [
+                    {
+                        "ACL_TABLE_TYPE_NAME": "QOS_POLICER_V4",
+                        "MATCHES": ["DSCP"],
+                        "ACTIONS": ["PACKET_ACTION", "POLICER_ACTION", "COUNTER"],
+                        "BIND_POINTS": ["PORT"]
+                    }
+                ]
+            }
+        },
+        "sonic-policer:sonic-policer": {
+            "sonic-policer:POLICER": {
+                "POLICER_LIST": [
+                    {
+                        "name": "AF4-POLICER",
+                        "meter_type": "bytes",
+                        "mode": "sr_tcm",
+                        "cir": "64000",
+                        "cbs": "8192",
+                        "red_packet_action": "drop"
+                    }
+                ]
+            }
+        },
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth0",
+                        "description": "Ethernet0",
+                        "mtu": 9000,
+                        "lanes": "0,1,2,3",
+                        "name": "Ethernet0",
+                        "speed": 25000
+                    }
+                ]
+            }
+        }
+    },
+    "ACL_RULE_POLICER_ACTION_NON_EXISTS_POLICER": {
+        "sonic-acl:sonic-acl": {
+            "sonic-acl:ACL_RULE": {
+                "ACL_RULE_LIST": [
+                    {
+                        "ACL_TABLE_NAME": "QOS-POLICER",
+                        "PACKET_ACTION": "FORWARD",
+                        "POLICER_ACTION": "NO-SUCH-POLICER",
+                        "PRIORITY": 100,
+                        "RULE_NAME": "RULE_AF4",
+                        "DSCP": 34
+                    }
+                ]
+            },
+            "sonic-acl:ACL_TABLE": {
+                "ACL_TABLE_LIST": [
+                    {
+                        "ACL_TABLE_NAME": "QOS-POLICER",
+                        "policy_desc": "Police AF4",
+                        "ports": ["Ethernet0"],
+                        "stage": "INGRESS",
+                        "type": "QOS_POLICER_V4"
+                    }
+                ]
+            },
+            "sonic-acl:ACL_TABLE_TYPE": {
+                "ACL_TABLE_TYPE_LIST": [
+                    {
+                        "ACL_TABLE_TYPE_NAME": "QOS_POLICER_V4",
+                        "MATCHES": ["DSCP"],
+                        "ACTIONS": ["PACKET_ACTION", "POLICER_ACTION", "COUNTER"],
+                        "BIND_POINTS": ["PORT"]
+                    }
+                ]
+            }
+        },
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth0",
+                        "description": "Ethernet0",
+                        "mtu": 9000,
+                        "lanes": "0,1,2,3",
+                        "name": "Ethernet0",
+                        "speed": 25000
+                    }
+                ]
+            }
+        }
     }
 }

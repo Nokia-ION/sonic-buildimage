@@ -35,8 +35,7 @@
         "eStr": ["cbs can't be configured without cir."]
     },
     "POLICER_CBS_LESS_THAN_CIR": {
-        "desc": "Configure policer with cbs less than cir.",
-        "eStr": ["cbs must be greater than or equal to cir"]
+        "desc": "Configure policer with a cbs in bytes below its cir in bytes per second."
     },
     "POLICER_PIR_LESS_THAN_CIR": {
         "desc": "Configure policer with pir less than cir.",
@@ -47,8 +46,7 @@
         "eStrKey" : "When"
     },
     "POLICER_PBS_LESS_THAN_CBS": {
-        "desc": "Configure policer with pbs less than cbs.",
-        "eStr": ["pbs must be greater than or equal to cbs"]
+        "desc": "Configure policer with pbs less than cbs, as the two buckets are independent."
     },
     "POLICER_PIR_WITHOUT_CIR": {
         "desc": "Configure policer with pir but without cir.",

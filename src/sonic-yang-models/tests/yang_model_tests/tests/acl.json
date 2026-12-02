@@ -328,5 +328,13 @@
     "ACL_SET_NAME_INVALID_NAME_LENGTH": {
         "desc": "Record an empty acl-set name.",
         "eStr": ["Invalid length for the acl-set name"]
+    },
+
+    "ACL_RULE_VALID_POLICER_ACTION": {
+        "desc": "Configure ACL_RULE that polices matching packets on a custom table type."
+    },
+    "ACL_RULE_POLICER_ACTION_NON_EXISTS_POLICER": {
+        "desc": "Refer a rule to a policer that does not exist.",
+        "eStrKey": "LeafRef"
     }
 }
