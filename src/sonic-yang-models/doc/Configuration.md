@@ -510,6 +510,25 @@ name a client used cannot be recovered from the key.
 }
 ```
 
+***Control-plane ACL binding configuration example***
+
+The **CONTROL_PLANE_ACL** table records, keyed by the ACL_TABLE name, the ports
+that an OpenConfig control-plane ACL binding added to the ports of that
+ACL_TABLE entry. Only translib writes the table. Withdrawing the binding
+removes these ports and keeps the ones /openconfig-acl:acl/interfaces bound.
+
+```
+{
+    "CONTROL_PLANE_ACL": {
+        "restrict_access_ACL_IPV4": {
+            "ports": [
+                "Ethernet0"
+            ]
+        }
+    }
+}
+```
+
 ### BGP BBR
 
 The **BGP_BBR** table contains device-level BBR state.

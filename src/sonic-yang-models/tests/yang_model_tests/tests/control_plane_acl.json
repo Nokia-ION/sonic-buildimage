@@ -1,0 +1,10 @@
+{
+    "CONTROL_PLANE_ACL_VALID": {
+        "desc": "Record the ports that control-plane ACL bindings added."
+    },
+
+    "CONTROL_PLANE_ACL_INVALID_NAME": {
+        "desc": "Record a binding under an ACL name with a space.",
+        "eStr": ["Invalid control-plane ACL name"]
+    }
+}

@@ -2126,6 +2126,13 @@
                 "rack_mgr_minor_alert_action": "syslog_only"
             }
         },
+        "CONTROL_PLANE_ACL": {
+            "restrict_access_ACL_IPV4": {
+                "ports": [
+                    "Ethernet0"
+                ]
+            }
+        },
         "COPP_GROUP": {
             "queue1_group1": {
                 "queue": "1",

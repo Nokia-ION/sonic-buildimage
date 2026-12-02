@@ -1,0 +1,35 @@
+{
+    "CONTROL_PLANE_ACL_VALID": {
+        "sonic-control-plane-acl:sonic-control-plane-acl": {
+            "sonic-control-plane-acl:CONTROL_PLANE_ACL": {
+                "CONTROL_PLANE_ACL_LIST": [
+                    {
+                        "aclname": "restrict_access_ACL_IPV4",
+                        "ports": [
+                            "Ethernet0",
+                            "Ethernet4"
+                        ]
+                    },
+                    {
+                        "aclname": "MGMT_ACL_ACL_IPV6"
+                    }
+                ]
+            }
+        }
+    },
+
+    "CONTROL_PLANE_ACL_INVALID_NAME": {
+        "sonic-control-plane-acl:sonic-control-plane-acl": {
+            "sonic-control-plane-acl:CONTROL_PLANE_ACL": {
+                "CONTROL_PLANE_ACL_LIST": [
+                    {
+                        "aclname": "restrict access_ACL_IPV4",
+                        "ports": [
+                            "Ethernet0"
+                        ]
+                    }
+                ]
+            }
+        }
+    }
+}

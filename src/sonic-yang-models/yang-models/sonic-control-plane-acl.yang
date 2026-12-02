@@ -1,0 +1,74 @@
+module sonic-control-plane-acl {
+
+    yang-version 1.1;
+
+    namespace "http://github.com/sonic-net/sonic-control-plane-acl";
+
+    prefix cpacl;
+
+    organization
+        "SONiC";
+
+    contact
+        "SONiC";
+
+    description
+        "CONTROL_PLANE_ACL yang Module for SONiC OS. Only translib writes the
+        table.
+
+        A control-plane ACL binding made through
+        /openconfig-system:system/control-plane-traffic/ingress/acl becomes an
+        ingress port binding on the ACL_TABLE entry of the ACL set. The ports
+        field of that entry is shared with /openconfig-acl:acl/interfaces, so
+        this table records which ports the control-plane binding added, and
+        withdrawing the binding removes only those. aclorch does not read it.
+
+        The key is not a leafref to ACL_TABLE, as deleting an ACL set does not
+        clear this table and a leafref would then block the delete. A row whose
+        ACL is gone is left inert.";
+
+    revision 2026-09-02 {
+        description
+            "Initial revision.";
+    }
+
+    container sonic-control-plane-acl {
+
+        container CONTROL_PLANE_ACL {
+
+            description "Ports that control-plane ACL bindings added to ACL_TABLE.";
+
+            list CONTROL_PLANE_ACL_LIST {
+
+                key "aclname";
+
+                description "List of control-plane ACL bindings.";
+
+                leaf aclname {
+                    type string {
+                        // The ACL_TABLE key: the openconfig set name with
+                        // spaces and hyphens replaced by underscores, an
+                        // underscore, then the openconfig type name, for
+                        // example restrict_access_ACL_IPV4.
+                        pattern '[a-zA-Z0-9_-]+' {
+                            error-message "Invalid control-plane ACL name";
+                            error-app-tag cp-acl-name-invalid;
+                        }
+                        length 1..255 {
+                            error-message "Invalid length for the control-plane ACL name";
+                            error-app-tag cp-acl-name-invalid-length;
+                        }
+                    }
+                    description "Key of the ACL_TABLE entry the binding applies to.";
+                }
+
+                leaf-list ports {
+                    type string;
+                    description
+                        "Interfaces the control-plane binding added to
+                        ACL_TABLE ports.";
+                }
+            }
+        }
+    }
+}

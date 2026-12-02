@@ -106,6 +106,7 @@ yang_files = [
     'sonic-cable-length.yang',
     'sonic-chassis-module.yang',
     'sonic-console.yang',
+    'sonic-control-plane-acl.yang',
     'sonic-copp.yang',
     'sonic-crm.yang',
     'sonic-dash.yang',
