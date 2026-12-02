@@ -2586,6 +2586,27 @@
             }
         },
 
+        "QUEUE_NAME_TO_ID_MAP": {
+            "CPU": {
+                "NC1": "7"
+            },
+            "FRONT_PANEL": {
+                "BE1": "0",
+                "NC1": "7"
+            }
+        },
+
+        "PG_NAME_TO_ID_MAP": {
+            "PG_ID_MAP": {
+                "INGRESS_BE1": "0"
+            }
+        },
+
+        "UMF_QUEUE": {
+            "BE1": {},
+            "NC1": {}
+        },
+
         "QOS_FWD_GROUP": {
             "BE1": {
                 "priority": "0",

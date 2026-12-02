@@ -1,0 +1,44 @@
+module sonic-umf-queue {
+
+    yang-version 1.1;
+
+    namespace "http://github.com/sonic-net/sonic-umf-queue";
+
+    prefix umfq;
+
+    organization
+        "SONiC";
+
+    contact
+        "SONiC";
+
+    description
+        "UMF_QUEUE yang Module for SONiC OS. Only translib writes the table.";
+
+    revision 2026-12-02 {
+        description
+            "Initial revision.";
+    }
+
+    container sonic-umf-queue {
+
+        container UMF_QUEUE {
+
+            description
+                "The openconfig queues of the switch. A row has no fields; the
+                queue index is in QUEUE_NAME_TO_ID_MAP.";
+
+            list UMF_QUEUE_LIST {
+
+                key "name";
+
+                description "List of openconfig queues.";
+
+                leaf name {
+                    type string;
+                    description "Openconfig queue name.";
+                }
+            }
+        }
+    }
+}

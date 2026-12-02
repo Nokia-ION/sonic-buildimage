@@ -1,0 +1,19 @@
+{
+    "QUEUE_NAME_TO_ID_MAP_VALID": {
+        "desc": "Map the OpenConfig queue names of the CPU and front panel queues to queue indexes."
+    },
+
+    "QUEUE_NAME_TO_ID_MAP_INVALID_QID": {
+        "desc": "Map a queue name to a queue index with a leading zero.",
+        "eStr": ["Invalid queue index"]
+    },
+
+    "PG_NAME_TO_ID_MAP_INVALID_PG_NUM": {
+        "desc": "Map a priority group name to a number of two digits.",
+        "eStr": ["Invalid priority group number"]
+    },
+
+    "UMF_QUEUE_VALID": {
+        "desc": "List the OpenConfig queues."
+    }
+}

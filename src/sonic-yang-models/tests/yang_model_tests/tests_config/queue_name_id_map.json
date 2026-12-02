@@ -1,0 +1,83 @@
+{
+    "QUEUE_NAME_TO_ID_MAP_VALID": {
+        "sonic-queue-name-id-map:sonic-queue-name-id-map": {
+            "sonic-queue-name-id-map:QUEUE_NAME_TO_ID_MAP": {
+                "QUEUE_NAME_TO_ID_MAP_LIST": [
+                    {
+                        "name": "CPU",
+                        "QUEUE_NAME_TO_ID_MAP": [
+                            {
+                                "qname": "NC1",
+                                "qid": "7"
+                            }
+                        ]
+                    },
+                    {
+                        "name": "FRONT_PANEL",
+                        "QUEUE_NAME_TO_ID_MAP": [
+                            {
+                                "qname": "BE1",
+                                "qid": "0"
+                            },
+                            {
+                                "qname": "AF4",
+                                "qid": "4"
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "QUEUE_NAME_TO_ID_MAP_INVALID_QID": {
+        "sonic-queue-name-id-map:sonic-queue-name-id-map": {
+            "sonic-queue-name-id-map:QUEUE_NAME_TO_ID_MAP": {
+                "QUEUE_NAME_TO_ID_MAP_LIST": [
+                    {
+                        "name": "FRONT_PANEL",
+                        "QUEUE_NAME_TO_ID_MAP": [
+                            {
+                                "qname": "AF4",
+                                "qid": "04"
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "PG_NAME_TO_ID_MAP_INVALID_PG_NUM": {
+        "sonic-queue-name-id-map:sonic-queue-name-id-map": {
+            "sonic-queue-name-id-map:PG_NAME_TO_ID_MAP": {
+                "PG_NAME_TO_ID_MAP_LIST": [
+                    {
+                        "name": "PG_ID_MAP",
+                        "PG_NAME_TO_ID_MAP": [
+                            {
+                                "pg_name": "INGRESS_BE1",
+                                "pg_num": "10"
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "UMF_QUEUE_VALID": {
+        "sonic-umf-queue:sonic-umf-queue": {
+            "sonic-umf-queue:UMF_QUEUE": {
+                "UMF_QUEUE_LIST": [
+                    {
+                        "name": "BE1"
+                    },
+                    {
+                        "name": "NC1"
+                    }
+                ]
+            }
+        }
+    }
+}

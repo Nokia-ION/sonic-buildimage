@@ -28,6 +28,8 @@ Type_1_list_maps_model = [
     'TC_TO_DSCP_MAP_LIST',
     'TC_TO_DOT1P_MAP_LIST',
     'TC_TO_UC_MC_QUEUE_MAP_LIST',
+    'QUEUE_NAME_TO_ID_MAP_LIST',
+    'PG_NAME_TO_ID_MAP_LIST',
 ]
 
 DATA_NODE_TYPES = (

@@ -76,6 +76,8 @@
   * [QoS UMF classifier](#qos-umf-classifier)
   * [QoS UMF scheduler](#qos-umf-scheduler)
   * [QoS UMF WRED profile](#qos-umf-wred-profile)
+  * [Queue name to ID map](#queue-name-to-id-map)
+  * [UMF queue](#umf-queue)
   * [Syslog Global Configuration](#syslog-global-configuration)
   * [Syslog Servers](#syslog-servers)
   * [Sflow](#sflow)
@@ -2788,6 +2790,43 @@ same name, written by the management framework. Thresholds are in bytes.
         "enable_ecn": "true",
         "drop": "false"
     }
+  }
+}
+```
+
+### Queue name to ID map
+
+The hardware queue index of each OpenConfig queue name, written by the
+management framework when the whole OpenConfig QoS tree is replaced. There is
+one map for the CPU queues and one for the front panel queues.
+PG_NAME_TO_ID_MAP has the same form for priority groups.
+
+```
+{
+"QUEUE_NAME_TO_ID_MAP": {
+    "CPU": {
+        "NC1": "7"
+    },
+    "FRONT_PANEL": {
+        "BE1": "0",
+        "AF4": "4",
+        "NC1": "7"
+    }
+  }
+}
+```
+
+### UMF queue
+
+The OpenConfig queues of the switch, written by the management framework with
+QUEUE_NAME_TO_ID_MAP. The entries have no fields.
+
+```
+{
+"UMF_QUEUE": {
+    "BE1": {},
+    "AF4": {},
+    "NC1": {}
   }
 }
 ```
