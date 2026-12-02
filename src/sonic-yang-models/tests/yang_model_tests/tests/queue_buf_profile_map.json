@@ -1,0 +1,5 @@
+{
+    "QUEUE_TO_BUF_PROFILE_MAP_VALID": {
+        "desc": "Map the queues of buffer allocation profiles to buffer profiles."
+    }
+}

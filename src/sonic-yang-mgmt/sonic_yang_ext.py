@@ -30,6 +30,7 @@ Type_1_list_maps_model = [
     'TC_TO_UC_MC_QUEUE_MAP_LIST',
     'QUEUE_NAME_TO_ID_MAP_LIST',
     'PG_NAME_TO_ID_MAP_LIST',
+    'QUEUE_TO_BUF_PROFILE_MAP_LIST',
 ]
 
 DATA_NODE_TYPES = (

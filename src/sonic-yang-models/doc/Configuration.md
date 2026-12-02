@@ -78,6 +78,7 @@
   * [QoS UMF WRED profile](#qos-umf-wred-profile)
   * [Queue name to ID map](#queue-name-to-id-map)
   * [UMF queue](#umf-queue)
+  * [Queue to buffer profile map](#queue-to-buffer-profile-map)
   * [Syslog Global Configuration](#syslog-global-configuration)
   * [Syslog Servers](#syslog-servers)
   * [Sflow](#sflow)
@@ -2827,6 +2828,24 @@ QUEUE_NAME_TO_ID_MAP. The entries have no fields.
     "BE1": {},
     "AF4": {},
     "NC1": {}
+  }
+}
+```
+
+### Queue to buffer profile map
+
+The BUFFER_PROFILE written for each queue of an OpenConfig buffer allocation
+profile, written by the management framework. A profile key holds the buffer
+allocation profile name, the egress pool, the dedicated buffer size, and the
+static (s) or dynamic (d) shared buffer limit.
+
+```
+{
+"QUEUE_TO_BUF_PROFILE_MAP": {
+    "egress-profile": {
+        "BE1": "egress-profile.egress_lossy_pool.1500.d2",
+        "NC1": "egress-profile.egress_lossy_pool.1500.d2"
+    }
   }
 }
 ```

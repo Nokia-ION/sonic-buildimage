@@ -1,0 +1,23 @@
+{
+    "QUEUE_TO_BUF_PROFILE_MAP_VALID": {
+        "sonic-queue-buf-profile-map:sonic-queue-buf-profile-map": {
+            "sonic-queue-buf-profile-map:QUEUE_TO_BUF_PROFILE_MAP": {
+                "QUEUE_TO_BUF_PROFILE_MAP_LIST": [
+                    {
+                        "name": "egress-profile",
+                        "QUEUE_TO_BUF_PROFILE_MAP": [
+                            {
+                                "qname": "BE1",
+                                "buffer-profile": "egress-profile.egress_lossy_pool.1500.d2"
+                            },
+                            {
+                                "qname": "NC1",
+                                "buffer-profile": "egress-profile.egress_lossy_pool.1500.s4096"
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    }
+}

@@ -2607,6 +2607,13 @@
             "NC1": {}
         },
 
+        "QUEUE_TO_BUF_PROFILE_MAP": {
+            "egress-profile": {
+                "BE1": "egress-profile.egress_lossy_pool.1500.d2",
+                "NC1": "egress-profile.egress_lossy_pool.1500.d2"
+            }
+        },
+
         "QOS_FWD_GROUP": {
             "BE1": {
                 "priority": "0",

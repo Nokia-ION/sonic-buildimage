@@ -1,0 +1,65 @@
+module sonic-queue-buf-profile-map {
+
+    yang-version 1.1;
+
+    namespace "http://github.com/sonic-net/sonic-queue-buf-profile-map";
+
+    prefix qbpm;
+
+    organization
+        "SONiC";
+
+    contact
+        "SONiC";
+
+    description
+        "QUEUE_TO_BUF_PROFILE_MAP yang Module for SONiC OS. Only translib writes
+        the table.
+
+        The buffer profiles are not leafrefs to BUFFER_PROFILE, as config qos
+        clear deletes BUFFER_PROFILE but not this table.";
+
+    revision 2023-10-06 {
+        description
+            "Initial revision.";
+    }
+
+    container sonic-queue-buf-profile-map {
+
+        container QUEUE_TO_BUF_PROFILE_MAP {
+
+            description
+                "Maps the queues of each openconfig buffer allocation profile to
+                the BUFFER_PROFILE written for them.";
+
+            list QUEUE_TO_BUF_PROFILE_MAP_LIST {
+
+                key "name";
+
+                description "The queues of one buffer allocation profile.";
+
+                leaf name {
+                    type string;
+                    description "Openconfig buffer allocation profile name.";
+                }
+
+                list QUEUE_TO_BUF_PROFILE_MAP {
+
+                    key "qname";
+
+                    description "Single mapping entry from a queue name to a buffer profile.";
+
+                    leaf qname {
+                        type string;
+                        description "Openconfig queue name.";
+                    }
+
+                    leaf buffer-profile {
+                        type string;
+                        description "BUFFER_PROFILE written for the queue.";
+                    }
+                }
+            }
+        }
+    }
+}

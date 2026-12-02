@@ -184,6 +184,7 @@ yang_files = [
     'sonic-qos-umf-classifier.yang',
     'sonic-qos-umf-scheduler.yang',
     'sonic-qos-umf-wred-profile.yang',
+    'sonic-queue-buf-profile-map.yang',
     'sonic-queue-name-id-map.yang',
     'sonic-queue.yang',
     'sonic-restapi.yang',
