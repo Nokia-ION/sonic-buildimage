@@ -590,6 +590,116 @@ module sonic-acl {
 			/* end of ACL_TABLE_LIST */
 		}
         /* end of container ACL_TABLE */
+
+		container ACL_PORT_SET {
+
+			description
+				"Named L4 port sets that ACL rules match on. Only translib
+				writes the table, which holds the OpenConfig defined-sets
+				port-sets. translib resolves a set into the L4 port fields of
+				each rule that refers to it, so orchagent never reads this
+				table.";
+
+			list ACL_PORT_SET_LIST {
+
+				key "name";
+
+				description "A named L4 port set.";
+
+				leaf name {
+					type string {
+						// A letter or digit, then 1 to 63 letters, digits,
+						// hyphens or underscores.
+						pattern '[a-zA-Z0-9]{1}([-a-zA-Z0-9_]{1,63})' {
+							error-message "Invalid port set name";
+							error-app-tag port-set-name-invalid;
+						}
+					}
+					description "Name of the port set.";
+				}
+
+				leaf DESCRIPTION {
+					type string {
+						length 1..255 {
+							error-message "Invalid length for the port set description";
+							error-app-tag port-set-description-invalid-length;
+						}
+					}
+					description "Description of the port set.";
+				}
+
+				leaf-list PORTS {
+					type string {
+						// A port, or an inclusive range written as
+						// <lower>-<higher>, each of 1 to 5 digits.
+						pattern "[0-9]{1,5}(-[0-9]{1,5})?" {
+							error-message "Invalid port set port or range";
+							error-app-tag port-set-ports-invalid;
+						}
+					}
+					description "Ports of the set, each a single port or a range.";
+				}
+			}
+			/* end of ACL_PORT_SET_LIST */
+		}
+		/* end of container ACL_PORT_SET */
+
+		container ACL_RULE_PORT_SET {
+
+			description
+				"Port set references of ACL rules, one entry for each rule that
+				matches on a port set instead of a literal port. Only translib
+				writes the table. The reference is not kept on ACL_RULE,
+				because orchagent drops a rule that carries a field it does
+				not know.";
+
+			list ACL_RULE_PORT_SET_LIST {
+
+				key "aclname rulename";
+
+				description "Port sets one ACL rule matches on.";
+
+				leaf aclname {
+					type string {
+						// A letter or digit, then 1 to 63 letters, digits,
+						// hyphens or underscores.
+						pattern '[a-zA-Z0-9]{1}([-a-zA-Z0-9_]{1,63})' {
+							error-message "Invalid ACL table name";
+							error-app-tag aclname-invalid;
+						}
+					}
+					description "ACL_TABLE name of the rule.";
+				}
+
+				leaf rulename {
+					type string {
+						// A letter or digit, then 1 to 63 letters, digits,
+						// hyphens or underscores.
+						pattern '[a-zA-Z0-9]{1}([-a-zA-Z0-9_]{1,63})' {
+							error-message "Invalid ACL rule name";
+							error-app-tag rulename-invalid;
+						}
+					}
+					description "ACL_RULE name of the rule.";
+				}
+
+				leaf SRC_PORT_SET {
+					type leafref {
+						path "/acl:sonic-acl/acl:ACL_PORT_SET/acl:ACL_PORT_SET_LIST/acl:name";
+					}
+					description "Port set resolved into the L4 source port match of the rule.";
+				}
+
+				leaf DST_PORT_SET {
+					type leafref {
+						path "/acl:sonic-acl/acl:ACL_PORT_SET/acl:ACL_PORT_SET_LIST/acl:name";
+					}
+					description "Port set resolved into the L4 destination port match of the rule.";
+				}
+			}
+			/* end of ACL_RULE_PORT_SET_LIST */
+		}
+		/* end of container ACL_RULE_PORT_SET */
 	}
     /* end of container sonic-acl */
 }

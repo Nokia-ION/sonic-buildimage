@@ -308,5 +308,17 @@
     },
     "ACL_TABLE_CUSTOM_TABLE_TYPE_VLAN_BIND_POINT": {
         "desc": "ACL_TABLE LOAD TABLE TYPE WITH A VLAN BIND POINT AND A TABLE BOUND TO A VLAN."
+    },
+
+    "ACL_PORT_SET_VALID": {
+        "desc": "Configure an L4 port set and a rule that matches on it."
+    },
+    "ACL_PORT_SET_INVALID_PORTS": {
+        "desc": "Configure an L4 port set with an invalid port range.",
+        "eStr": ["Invalid port set port or range"]
+    },
+    "ACL_RULE_PORT_SET_NON_EXISTS_PORT_SET": {
+        "desc": "Refer a rule to a port set that does not exist.",
+        "eStrKey": "LeafRef"
     }
 }

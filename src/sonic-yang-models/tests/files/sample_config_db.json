@@ -1138,6 +1138,17 @@
                 "LOGOUTPUT": "SYSLOG"
             }
         },
+        "ACL_PORT_SET": {
+            "WEB-PORTS": {
+                "DESCRIPTION": "Web servers",
+                "PORTS": ["8080-8090"]
+            }
+        },
+        "ACL_RULE_PORT_SET": {
+            "DATAACL|RULE0": {
+                "DST_PORT_SET": "WEB-PORTS"
+            }
+        },
         "ACL_TABLE": {
             "V4-ACL-TABLE": {
                 "type": "L3",

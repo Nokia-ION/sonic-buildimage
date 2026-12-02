@@ -459,6 +459,40 @@ from the ingress port's effective `DSCP_TO_TC_MAP`. The egress port's
 `TC_TO_QUEUE_MAP` determines the queue. Update the rule's `TC_ACTION` if that
 DSCP-to-TC mapping changes.
 
+***ACL port set configuration example***
+
+The **ACL_PORT_SET** table holds named L4 port sets, and **ACL_RULE_PORT_SET**
+records which rules match on a set instead of a literal port. Only translib
+writes the two tables: it resolves a set into the L4 port fields of each rule
+that refers to it, so orchagent never reads them. A set holds a single port or
+one range, written as `<lower>-<higher>`.
+
+```
+{
+    "ACL_PORT_SET": {
+        "WEB-PORTS": {
+            "DESCRIPTION": "Web servers",
+            "PORTS": [
+                "8080-8090"
+            ]
+        }
+    },
+    "ACL_RULE": {
+        "DATAACL|RULE_10": {
+            "PRIORITY": "9990",
+            "IP_PROTOCOL": "6",
+            "L4_DST_PORT_RANGE": "8080-8090",
+            "PACKET_ACTION": "FORWARD"
+        }
+    },
+    "ACL_RULE_PORT_SET": {
+        "DATAACL|RULE_10": {
+            "DST_PORT_SET": "WEB-PORTS"
+        }
+    }
+}
+```
+
 ### BGP BBR
 
 The **BGP_BBR** table contains device-level BBR state.

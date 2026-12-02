@@ -3143,5 +3143,65 @@
                 ]
             }
         }
+    },
+
+    "ACL_PORT_SET_VALID": {
+        "sonic-acl:sonic-acl": {
+            "sonic-acl:ACL_PORT_SET": {
+                "ACL_PORT_SET_LIST": [
+                    {
+                        "name": "WEB-PORTS",
+                        "DESCRIPTION": "Web servers",
+                        "PORTS": ["8080-8090"]
+                    },
+                    {
+                        "name": "SSH-PORT",
+                        "PORTS": ["22"]
+                    }
+                ]
+            },
+            "sonic-acl:ACL_RULE_PORT_SET": {
+                "ACL_RULE_PORT_SET_LIST": [
+                    {
+                        "aclname": "DATAACL",
+                        "rulename": "RULE_10",
+                        "DST_PORT_SET": "WEB-PORTS"
+                    },
+                    {
+                        "aclname": "DATAACL",
+                        "rulename": "RULE_20",
+                        "SRC_PORT_SET": "SSH-PORT",
+                        "DST_PORT_SET": "WEB-PORTS"
+                    }
+                ]
+            }
+        }
+    },
+
+    "ACL_PORT_SET_INVALID_PORTS": {
+        "sonic-acl:sonic-acl": {
+            "sonic-acl:ACL_PORT_SET": {
+                "ACL_PORT_SET_LIST": [
+                    {
+                        "name": "WEB-PORTS",
+                        "PORTS": ["8080..8090"]
+                    }
+                ]
+            }
+        }
+    },
+
+    "ACL_RULE_PORT_SET_NON_EXISTS_PORT_SET": {
+        "sonic-acl:sonic-acl": {
+            "sonic-acl:ACL_RULE_PORT_SET": {
+                "ACL_RULE_PORT_SET_LIST": [
+                    {
+                        "aclname": "DATAACL",
+                        "rulename": "RULE_10",
+                        "DST_PORT_SET": "NO-SUCH-SET"
+                    }
+                ]
+            }
+        }
     }
 }
