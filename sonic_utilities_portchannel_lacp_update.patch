@@ -1,0 +1,644 @@
+From bf07b2b6216aca9f9c565956a4411d76d952ec85 Mon Sep 17 00:00:00 2001
+From: varunamayya1 <varuna.m@nokia.com>
+Date: Fri, 30 Oct 2026 12:40:57 +0530
+Subject: [PATCH] LACP: Code changes to add fallback, fallback-timeout,
+ min-links, lacp-mode and fast-rate in config and show commands for dynamic
+ updation of the parameters
+
+Signed-off-by: varunamayya1 <varuna.m@nokia.com>
+---
+ config/main.py                  | 132 ++++++++++++----
+ doc/Command-Reference.md        |  51 +++++++
+ show/interfaces/portchannel.py  |  65 ++++++++
+ tests/mock_tables/state_db.json |   4 +
+ tests/portchannel_test.py       | 258 ++++++++++++++++++++++++++++----
+ 5 files changed, 450 insertions(+), 60 deletions(-)
+
+diff --git a/config/main.py b/config/main.py
+index 12f1981a..91b5c1f0 100644
+--- a/config/main.py
++++ b/config/main.py
+@@ -538,12 +538,6 @@ def lacp_mode_to_active_field(lacp_mode):
+     """Map CLI LACP mode to PORTCHANNEL.active CONFIG_DB value."""
+     return 'true' if lacp_mode.lower() == LACP_MODE_ACTIVE else 'false'
+ 
+-def active_field_to_lacp_mode(active):
+-    """Map PORTCHANNEL.active CONFIG_DB value to CLI LACP mode."""
+-    if active is None or str(active).lower() == 'true':
+-        return LACP_MODE_ACTIVE
+-    return LACP_MODE_PASSIVE
+-
+ def is_port_member_of_this_portchannel(db, port_name, portchannel_name):
+     """Check if a port is member of given portchannel
+     """
+@@ -3307,33 +3301,8 @@ def remove_portchannel(ctx, portchannel_name):
+     except JsonPatchConflict:
+         ctx.fail("{} is not present.".format(portchannel_name))
+ 
+-@portchannel.group(cls=clicommon.AbbreviationGroup, name='lacp-mode')
+-@click.pass_context
+-def portchannel_lacp_mode(ctx):
+-    """Configure LACP activity mode for a port channel"""
+-    pass
+-
+-@portchannel_lacp_mode.command('get')
+-@click.argument('portchannel_name', metavar='<portchannel_name>', required=True)
+-@click.pass_context
+-def get_portchannel_lacp_mode(ctx, portchannel_name):
+-    """Get the LACP activity mode for a port channel"""
+-    db = ValidatedConfigDBConnector(ctx.obj['db'])
+-
+-    if ADHOC_VALIDATION:
+-        if is_portchannel_name_valid(portchannel_name) is False:
+-            ctx.fail("{} is invalid!, name should have prefix '{}' and suffix '{}'"
+-                     .format(portchannel_name, CFG_PORTCHANNEL_PREFIX, CFG_PORTCHANNEL_NO))
+-        if is_portchannel_present_in_db(db, portchannel_name) is False:
+-            ctx.fail("{} is not present.".format(portchannel_name))
+-
+-    entry = db.get_entry('PORTCHANNEL', portchannel_name)
+-    if entry is None:
+-        ctx.fail("{} is not present.".format(portchannel_name))
+-
+-    click.echo(active_field_to_lacp_mode(entry.get('active')))
+ 
+-@portchannel_lacp_mode.command('set')
++@portchannel.command('lacp-mode')
+ @click.argument('portchannel_name', metavar='<portchannel_name>', required=True)
+ @click.argument('lacp_mode', metavar='<lacp_mode>', required=True,
+                 type=click.Choice(['active', 'passive'], case_sensitive=False))
+@@ -3355,6 +3324,105 @@ def set_portchannel_lacp_mode(ctx, portchannel_name, lacp_mode):
+     except JsonPatchConflict:
+         ctx.fail("{} is not present.".format(portchannel_name))
+ 
++
++def get_existing_portchannel_entry(ctx, db, portchannel_name):
++    """Return the PORTCHANNEL entry, failing if the name is invalid or the entry does not exist."""
++    if ADHOC_VALIDATION and is_portchannel_name_valid(portchannel_name) is False:
++        ctx.fail("{} is invalid!, name should have prefix '{}' and suffix '{}'"
++                 .format(portchannel_name, CFG_PORTCHANNEL_PREFIX, CFG_PORTCHANNEL_NO))
++
++    entry = db.get_entry('PORTCHANNEL', portchannel_name)
++    if not entry:
++        ctx.fail("{} is not present.".format(portchannel_name))
++    return entry
++
++
++def update_portchannel_fields(ctx, db, portchannel_name, entry, fvs):
++    """Write only the fields in fvs that differ from the current PORTCHANNEL entry."""
++    changed = {k: v for k, v in fvs.items() if entry.get(k) != v}
++    if not changed:
++        return
++
++    try:
++        db.mod_entry('PORTCHANNEL', portchannel_name, changed)
++    except JsonPatchConflict:
++        ctx.fail("{} is not present.".format(portchannel_name))
++    except ValueError as e:
++        ctx.fail("Invalid configuration for {}: {}".format(portchannel_name, e))
++
++
++@portchannel.command('min-links')
++@click.argument('portchannel_name', metavar='<portchannel_name>', required=True)
++@click.argument('min_links', metavar='<min_links>', required=True, type=click.IntRange(1, 1024))
++@click.pass_context
++def set_portchannel_min_links(ctx, portchannel_name, min_links):
++    """Set the minimum number of links for a port channel"""
++    db = ValidatedConfigDBConnector(ctx.obj['db'])
++    entry = get_existing_portchannel_entry(ctx, db, portchannel_name)
++    update_portchannel_fields(ctx, db, portchannel_name, entry, {'min_links': str(min_links)})
++
++
++@portchannel.command('fallback')
++@click.argument('portchannel_name', metavar='<portchannel_name>', required=True)
++@click.argument('fallback', metavar='<true|false>', required=True,
++                type=click.Choice(['true', 'false'], case_sensitive=False))
++@click.option('--fallback-timeout', default=None, type=click.IntRange(1, 65535),
++              help="Seconds to wait for LACP PDUs before falling back to a single "
++                   "active member. Only valid when enabling fallback; defaults to the "
++                   "configured value, or 90 if none is configured.")
++@click.pass_context
++def set_portchannel_fallback(ctx, portchannel_name, fallback, fallback_timeout):
++    """Enable or disable LACP fallback for a port channel"""
++    fallback = fallback.lower()
++    if fallback_timeout is not None and fallback == 'false':
++        ctx.fail("--fallback-timeout can only be used when enabling fallback")
++
++    db = ValidatedConfigDBConnector(ctx.obj['db'])
++    entry = get_existing_portchannel_entry(ctx, db, portchannel_name)
++
++    fvs = {'fallback': fallback}
++    if fallback_timeout is not None:
++        fvs['fallback_timeout'] = str(fallback_timeout)
++    elif fallback == 'true' and 'fallback_timeout' not in entry:
++        fvs['fallback_timeout'] = str(DEFAULT_PORTCHANNEL_FALLBACK_TIMEOUT)
++
++    update_portchannel_fields(ctx, db, portchannel_name, entry, fvs)
++
++
++@portchannel.command('fallback-timeout')
++@click.argument('portchannel_name', metavar='<portchannel_name>', required=True)
++@click.argument('fallback_timeout', metavar='<1-65535>', required=True, type=click.IntRange(1, 65535))
++@click.pass_context
++def set_portchannel_fallback_timeout(ctx, portchannel_name, fallback_timeout):
++    """Set the LACP fallback timeout in seconds for a port channel"""
++    db = ValidatedConfigDBConnector(ctx.obj['db'])
++    entry = get_existing_portchannel_entry(ctx, db, portchannel_name)
++
++    if 'fallback' not in entry:
++        ctx.fail("Fallback is not configured on {}. Use 'config portchannel fallback {} true "
++                 "--fallback-timeout {}' to enable it.".format(portchannel_name, portchannel_name,
++                                                               fallback_timeout))
++
++    update_portchannel_fields(ctx, db, portchannel_name, entry,
++                              {'fallback_timeout': str(fallback_timeout)})
++
++    if entry['fallback'].lower() != 'true':
++        click.echo("Fallback is disabled on {}; the timeout takes effect when fallback is enabled."
++                   .format(portchannel_name))
++
++
++@portchannel.command('fast-rate')
++@click.argument('portchannel_name', metavar='<portchannel_name>', required=True)
++@click.argument('fast_rate', metavar='<true|false>', required=True,
++                type=click.Choice(['true', 'false'], case_sensitive=False))
++@click.pass_context
++def set_portchannel_fast_rate(ctx, portchannel_name, fast_rate):
++    """Enable or disable LACP fast rate for a port channel"""
++    db = ValidatedConfigDBConnector(ctx.obj['db'])
++    entry = get_existing_portchannel_entry(ctx, db, portchannel_name)
++    update_portchannel_fields(ctx, db, portchannel_name, entry, {'fast_rate': fast_rate.lower()})
++
++
+ @portchannel.group(cls=clicommon.AbbreviationGroup, name='member')
+ @click.pass_context
+ def portchannel_member(ctx):
+diff --git a/doc/Command-Reference.md b/doc/Command-Reference.md
+index d54df62a..fe218ecc 100644
+--- a/doc/Command-Reference.md
++++ b/doc/Command-Reference.md
+@@ -11727,6 +11727,28 @@ This command displays all the port channels that are configured in the device an
+       8  PortChannel8   LACP(A)(Up)  Ethernet8(S) Ethernet12(S)
+   ```
+ 
++**show interfaces portchannel lacp-mode | min-links | fallback | fast-rate**
++
++These commands display the LACP setting that teamd is running with, for all port channels or for the given port channel. The fallback command also shows the fallback timeout in seconds. A port channel whose teamd is not running is shown as N/A.
++
++- Usage:
++  ```
++  show interfaces portchannel (lacp-mode | min-links | fallback | fast-rate) [<portchannel_name>]
++  ```
++
++- Example:
++  ```
++  admin@sonic:~$ show interfaces portchannel fallback
++  PortChannel    Fallback      Fallback Timeout
++  -------------  ----------  ------------------
++  PortChannel1   true                        70
++  PortChannel2   false                       90
++  admin@sonic:~$ show interfaces portchannel fallback PortChannel1
++  PortChannel    Fallback      Fallback Timeout
++  -------------  ----------  ------------------
++  PortChannel1   true                        70
++  ```
++
+ 
+ ### PortChannel Config commands
+ 
+@@ -11815,6 +11837,35 @@ show bridge-port-protection [<PortChannel>] [-n <namespace>] [--verbose]
+ `STATE` is the last confirmed SAI-observed `PRIMARY`/`PROTECTION` path, distinct from configured `ADMIN_MODE`. Before the first valid observation it is shown as an em dash. For software protection, `RECONCILIATION` is `STEADY` only after matching successful readback; otherwise it is `INCONSISTENT`. `LAST_RESYNC` is the latest successful SAI readback time. `--verbose` adds reconciliation timing, arbitration-source and cache diagnostics; hardware-only fields display `n/a` in software mode.
+ 
+ On multi-ASIC systems use the existing PortChannel `-n` option to select the configuration namespace. Show defaults to all front-end namespaces and adds a NAMESPACE column. These options do not establish multi-ASIC feature qualification.
++**config portchannel lacp-mode | min-links | fallback | fallback-timeout | fast-rate**
++
++These commands change LACP settings of an existing portchannel. A change is written to CONFIG_DB and applied to the running teamd without recreating the portchannel, so member ports are not flapped. Use the matching `show interfaces portchannel` command to see the value teamd is running with; the fallback timeout is shown by `show interfaces portchannel fallback`.
++
++- lacp-mode - active/passive. In active mode the portchannel transmits LACPDUs; in passive mode it only responds to them. Default is active.
++- min-links - minimum number of links required to bring up the portchannel, 1 to 1024. Default is 1.
++- fallback - true/false. Enables or disables LACP fallback. Enabling fallback without --fallback-timeout keeps the configured timeout, or sets 90 seconds if none is configured. Disabling fallback keeps the configured timeout.
++- fallback-timeout - seconds, 1 to 65535, that a member must wait without receiving an LACPDU before it can become the fallback member. Default is 90. Fallback must be configured on the portchannel. If fallback is disabled, the value is stored and takes effect when fallback is enabled.
++- fast-rate - true/false. Requests LACPDUs every 1 second (true) or every 30 seconds (false). Default is false.
++
++- Usage:
++  ```
++  config portchannel lacp-mode <portchannel_name> (active | passive)
++  config portchannel min-links <portchannel_name> <1-1024>
++  config portchannel fallback [--fallback-timeout <1-65535>] <portchannel_name> (true | false)
++  config portchannel fallback-timeout <portchannel_name> <1-65535>
++  config portchannel fast-rate <portchannel_name> (true | false)
++  ```
++
++- Example (Enable fallback with a 60 second timeout on "PortChannel0011", then change the timeout):
++  ```
++  admin@sonic:~$ sudo config portchannel fallback --fallback-timeout 60 PortChannel0011 true
++  admin@sonic:~$ sudo config portchannel fallback-timeout PortChannel0011 120
++  ```
++
++- Example (Require two active links on "PortChannel0011"):
++  ```
++  admin@sonic:~$ sudo config portchannel min-links PortChannel0011 2
++  ```
+ 
+ Go Back To [Beginning of the document](#) or [Beginning of this section](#portchannels)
+ 
+diff --git a/show/interfaces/portchannel.py b/show/interfaces/portchannel.py
+index 499a43e6..2a75873b 100644
+--- a/show/interfaces/portchannel.py
++++ b/show/interfaces/portchannel.py
+@@ -251,3 +251,68 @@ def info(namespace, display, pname):
+     else:
+         for team in ts.teams:
+             show_lacp_info(team, ts)
++
++
++def show_runner_attrs(namespace, display, pname, columns):
++    """Show teamd runner values for each port channel, or for pname only.
++
++    columns is a list of (header, STATE_DB field, formatter) tuples.
++    """
++    ts = Teamshow(namespace, display)
++    ts.get_portchannel_names()
++    ts.get_teamdctl()
++    if pname:
++        if pname not in ts.teams:
++            raise click.ClickException("No such PortChannel interface: {}".format(pname))
++        teams = [pname]
++    else:
++        teams = natsorted(ts.teams)
++
++    output = []
++    for team in teams:
++        state = ts.teamsraw.get(ts.get_team_id(team), {})
++        row = [team]
++        for _, field, fmt in columns:
++            value = state.get(field)
++            row.append('N/A' if value is None else fmt(value))
++        output.append(row)
++    click.echo(tabulate(output, ['PortChannel'] + [header for header, _, _ in columns]))
++
++
++def bool_value(value):
++    return 'true' if value == 'true' else 'false'
++
++
++@portchannel.command('lacp-mode')
++@multi_asic_util.multi_asic_click_options
++@click.argument('pname', metavar='<PortChannel name>', required=False)
++def lacp_mode(namespace, display, pname):
++    """Show the LACP activity mode of port channels"""
++    show_runner_attrs(namespace, display, pname,
++                      [('LACP Mode', 'runner.active', lambda value: 'active' if value == 'true' else 'passive')])
++
++
++@portchannel.command('min-links')
++@multi_asic_util.multi_asic_click_options
++@click.argument('pname', metavar='<PortChannel name>', required=False)
++def min_links(namespace, display, pname):
++    """Show the minimum number of links of port channels"""
++    show_runner_attrs(namespace, display, pname, [('Min Links', 'runner.min_ports', str)])
++
++
++@portchannel.command('fallback')
++@multi_asic_util.multi_asic_click_options
++@click.argument('pname', metavar='<PortChannel name>', required=False)
++def fallback(namespace, display, pname):
++    """Show the LACP fallback setting and fallback timeout in seconds of port channels"""
++    show_runner_attrs(namespace, display, pname,
++                      [('Fallback', 'runner.fallback', bool_value),
++                       ('Fallback Timeout', 'runner.fallback_timeout', str)])
++
++
++@portchannel.command('fast-rate')
++@multi_asic_util.multi_asic_click_options
++@click.argument('pname', metavar='<PortChannel name>', required=False)
++def fast_rate(namespace, display, pname):
++    """Show the LACP fast rate setting of port channels"""
++    show_runner_attrs(namespace, display, pname, [('Fast Rate', 'runner.fast_rate', bool_value)])
+diff --git a/tests/mock_tables/state_db.json b/tests/mock_tables/state_db.json
+index 1f7951f4..67c7100c 100644
+--- a/tests/mock_tables/state_db.json
++++ b/tests/mock_tables/state_db.json
+@@ -1275,6 +1275,7 @@
+     },
+     "LAG_TABLE|PortChannel0001": {
+         "runner.fallback": "false",
++        "runner.fallback_timeout": "90",
+         "team_device.ifinfo.dev_addr": "52:54:00:f2:e1:23",
+         "team_device.ifinfo.ifindex": "71",
+         "setup.pid": "32",
+@@ -1290,6 +1291,7 @@
+     },
+     "LAG_TABLE|PortChannel0002": {
+         "runner.fallback": "false",
++        "runner.fallback_timeout": "90",
+         "team_device.ifinfo.dev_addr": "52:54:00:f2:e1:23",
+         "team_device.ifinfo.ifindex": "72",
+         "setup.pid": "40",
+@@ -1305,6 +1307,7 @@
+     },
+     "LAG_TABLE|PortChannel0003": {
+         "runner.fallback": "false",
++        "runner.fallback_timeout": "90",
+         "team_device.ifinfo.dev_addr": "52:54:00:f2:e1:23",
+         "team_device.ifinfo.ifindex": "73",
+         "setup.pid": "48",
+@@ -1320,6 +1323,7 @@
+     },
+     "LAG_TABLE|PortChannel0004": {
+         "runner.fallback": "false",
++        "runner.fallback_timeout": "90",
+         "team_device.ifinfo.dev_addr": "52:54:00:f2:e1:23",
+         "team_device.ifinfo.ifindex": "74",
+         "setup.pid": "56",
+diff --git a/tests/portchannel_test.py b/tests/portchannel_test.py
+index d4d630e0..87ac9d4b 100644
+--- a/tests/portchannel_test.py
++++ b/tests/portchannel_test.py
+@@ -252,44 +252,50 @@ class TestPortChannel(object):
+         assert result.exit_code != 0
+         assert 'Invalid value for \'--lacp-mode\'' in result.output
+ 
+-    def test_get_portchannel_lacp_mode_default_active(self):
++    def _add_portchannel(self, runner, obj, name, *options):
++        result = runner.invoke(config.config.commands["portchannel"].commands["add"],
++                               [name, *options], obj=obj)
++        assert result.exit_code == 0, result.output
++
++    def _invoke(self, runner, obj, command, args):
++        return runner.invoke(config.config.commands["portchannel"].commands[command], args, obj=obj)
++
++    def _entry(self, db, name):
++        return db.cfgdb.get_entry('PORTCHANNEL', name)
++
++    def test_portchannel_lacp_mode_default_active(self):
+         config.ADHOC_VALIDATION = True
+         runner = CliRunner()
+         db = Db()
+         obj = {'db': db.cfgdb}
+-
+-        result = runner.invoke(config.config.commands["portchannel"].commands["add"],
+-                               ["PortChannel0007"], obj=obj)
+-        assert result.exit_code == 0
+-
+-        result = runner.invoke(
+-            config.config.commands["portchannel"].commands["lacp-mode"].commands["get"],
+-            ["PortChannel0007"], obj=obj)
+-        assert result.exit_code == 0
+-        assert result.output.strip() == "active"
++        self._add_portchannel(runner, obj, "PortChannel0007")
++        assert self._entry(db, "PortChannel0007")['active'] == 'true'
+ 
+     def test_set_portchannel_lacp_mode_passive(self):
+         config.ADHOC_VALIDATION = True
+         runner = CliRunner()
+         db = Db()
+         obj = {'db': db.cfgdb}
++        self._add_portchannel(runner, obj, "PortChannel0008")
+ 
+-        result = runner.invoke(config.config.commands["portchannel"].commands["add"],
+-                               ["PortChannel0008"], obj=obj)
+-        assert result.exit_code == 0
++        result = self._invoke(runner, obj, "lacp-mode", ["PortChannel0008", "passive"])
++        assert result.exit_code == 0, result.output
++        assert self._entry(db, "PortChannel0008")['active'] == 'false'
+ 
+-        result = runner.invoke(
+-            config.config.commands["portchannel"].commands["lacp-mode"].commands["set"],
+-            ["PortChannel0008", "passive"], obj=obj)
+-        assert result.exit_code == 0
+-        entry = db.cfgdb.get_entry('PORTCHANNEL', 'PortChannel0008')
+-        assert entry.get('active') == 'false'
++        result = self._invoke(runner, obj, "lacp-mode", ["PortChannel0008", "ACTIVE"])
++        assert result.exit_code == 0, result.output
++        assert self._entry(db, "PortChannel0008")['active'] == 'true'
+ 
+-        result = runner.invoke(
+-            config.config.commands["portchannel"].commands["lacp-mode"].commands["get"],
+-            ["PortChannel0008"], obj=obj)
+-        assert result.exit_code == 0
+-        assert result.output.strip() == "passive"
++    def test_set_portchannel_invalid_lacp_mode(self):
++        config.ADHOC_VALIDATION = True
++        runner = CliRunner()
++        db = Db()
++        obj = {'db': db.cfgdb}
++        self._add_portchannel(runner, obj, "PortChannel0008")
++
++        result = self._invoke(runner, obj, "lacp-mode", ["PortChannel0008", "static"])
++        assert result.exit_code != 0
++        assert "Invalid value for '<lacp_mode>'" in result.output
+ 
+     def test_set_non_existing_portchannel_lacp_mode(self):
+         config.ADHOC_VALIDATION = True
+@@ -297,12 +303,208 @@ class TestPortChannel(object):
+         db = Db()
+         obj = {'db': db.cfgdb}
+ 
+-        result = runner.invoke(
+-            config.config.commands["portchannel"].commands["lacp-mode"].commands["set"],
+-            ["PortChannel0009", "passive"], obj=obj)
++        result = self._invoke(runner, obj, "lacp-mode", ["PortChannel0009", "passive"])
+         assert result.exit_code != 0
+         assert "Error: PortChannel0009 is not present." in result.output
+ 
++    def test_set_portchannel_min_links(self):
++        config.ADHOC_VALIDATION = True
++        runner = CliRunner()
++        db = Db()
++        obj = {'db': db.cfgdb}
++        self._add_portchannel(runner, obj, "PortChannel0020")
++        assert self._entry(db, "PortChannel0020")['min_links'] == '1'
++
++        result = self._invoke(runner, obj, "min-links", ["PortChannel0020", "3"])
++        assert result.exit_code == 0, result.output
++        assert self._entry(db, "PortChannel0020")['min_links'] == '3'
++
++    @pytest.mark.parametrize("min_links", ["0", "1025", "abc"])
++    def test_set_portchannel_invalid_min_links(self, min_links):
++        config.ADHOC_VALIDATION = True
++        runner = CliRunner()
++        db = Db()
++        obj = {'db': db.cfgdb}
++        self._add_portchannel(runner, obj, "PortChannel0020")
++
++        result = self._invoke(runner, obj, "min-links", ["PortChannel0020", min_links])
++        assert result.exit_code != 0
++        assert "Invalid value for '<min_links>'" in result.output
++
++    def test_set_portchannel_fallback_defaults_timeout(self):
++        config.ADHOC_VALIDATION = True
++        runner = CliRunner()
++        db = Db()
++        obj = {'db': db.cfgdb}
++        self._add_portchannel(runner, obj, "PortChannel0021")
++        assert 'fallback' not in self._entry(db, "PortChannel0021")
++
++        result = self._invoke(runner, obj, "fallback", ["PortChannel0021", "true"])
++        assert result.exit_code == 0, result.output
++        entry = self._entry(db, "PortChannel0021")
++        assert entry['fallback'] == 'true'
++        assert entry['fallback_timeout'] == '90'
++
++    def test_set_portchannel_fallback_with_timeout(self):
++        config.ADHOC_VALIDATION = True
++        runner = CliRunner()
++        db = Db()
++        obj = {'db': db.cfgdb}
++        self._add_portchannel(runner, obj, "PortChannel0022")
++
++        result = self._invoke(runner, obj, "fallback",
++                              ["PortChannel0022", "TRUE", "--fallback-timeout", "30"])
++        assert result.exit_code == 0, result.output
++        entry = self._entry(db, "PortChannel0022")
++        assert entry['fallback'] == 'true'
++        assert entry['fallback_timeout'] == '30'
++
++    def test_portchannel_fallback_toggle_preserves_timeout(self):
++        config.ADHOC_VALIDATION = True
++        runner = CliRunner()
++        db = Db()
++        obj = {'db': db.cfgdb}
++        self._add_portchannel(runner, obj, "PortChannel0023",
++                              "--fallback", "true", "--fallback-timeout", "45")
++
++        result = self._invoke(runner, obj, "fallback", ["PortChannel0023", "false"])
++        assert result.exit_code == 0, result.output
++        entry = self._entry(db, "PortChannel0023")
++        assert entry['fallback'] == 'false'
++        assert entry['fallback_timeout'] == '45'
++
++        result = self._invoke(runner, obj, "fallback", ["PortChannel0023", "true"])
++        assert result.exit_code == 0, result.output
++        entry = self._entry(db, "PortChannel0023")
++        assert entry['fallback'] == 'true'
++        assert entry['fallback_timeout'] == '45'
++
++    def test_set_portchannel_fallback_false_rejects_timeout(self):
++        config.ADHOC_VALIDATION = True
++        runner = CliRunner()
++        db = Db()
++        obj = {'db': db.cfgdb}
++        self._add_portchannel(runner, obj, "PortChannel0024", "--fallback", "true")
++
++        result = self._invoke(runner, obj, "fallback",
++                              ["PortChannel0024", "false", "--fallback-timeout", "30"])
++        assert result.exit_code != 0
++        assert "--fallback-timeout can only be used when enabling fallback" in result.output
++        assert self._entry(db, "PortChannel0024")['fallback'] == 'true'
++
++    def test_set_portchannel_fallback_timeout(self):
++        config.ADHOC_VALIDATION = True
++        runner = CliRunner()
++        db = Db()
++        obj = {'db': db.cfgdb}
++        self._add_portchannel(runner, obj, "PortChannel0025", "--fallback", "true")
++        assert self._entry(db, "PortChannel0025")['fallback_timeout'] == '90'
++
++        result = self._invoke(runner, obj, "fallback-timeout", ["PortChannel0025", "120"])
++        assert result.exit_code == 0, result.output
++        assert result.output == ""
++        assert self._entry(db, "PortChannel0025")['fallback_timeout'] == '120'
++
++    def test_set_portchannel_fallback_timeout_while_fallback_disabled(self):
++        config.ADHOC_VALIDATION = True
++        runner = CliRunner()
++        db = Db()
++        obj = {'db': db.cfgdb}
++        self._add_portchannel(runner, obj, "PortChannel0026", "--fallback", "true")
++        result = self._invoke(runner, obj, "fallback", ["PortChannel0026", "false"])
++        assert result.exit_code == 0, result.output
++
++        result = self._invoke(runner, obj, "fallback-timeout", ["PortChannel0026", "60"])
++        assert result.exit_code == 0, result.output
++        assert "takes effect when fallback is enabled" in result.output
++        assert self._entry(db, "PortChannel0026")['fallback_timeout'] == '60'
++
++    def test_set_portchannel_fallback_timeout_without_fallback(self):
++        config.ADHOC_VALIDATION = True
++        runner = CliRunner()
++        db = Db()
++        obj = {'db': db.cfgdb}
++        self._add_portchannel(runner, obj, "PortChannel0027")
++
++        result = self._invoke(runner, obj, "fallback-timeout", ["PortChannel0027", "60"])
++        assert result.exit_code != 0
++        assert "Fallback is not configured on PortChannel0027" in result.output
++        assert "config portchannel fallback PortChannel0027 true --fallback-timeout 60" in result.output
++        assert 'fallback_timeout' not in self._entry(db, "PortChannel0027")
++
++    @pytest.mark.parametrize("fallback_timeout", ["0", "65536", "abc"])
++    def test_set_portchannel_invalid_fallback_timeout(self, fallback_timeout):
++        config.ADHOC_VALIDATION = True
++        runner = CliRunner()
++        db = Db()
++        obj = {'db': db.cfgdb}
++        self._add_portchannel(runner, obj, "PortChannel0025", "--fallback", "true")
++
++        result = self._invoke(runner, obj, "fallback-timeout", ["PortChannel0025", fallback_timeout])
++        assert result.exit_code != 0
++        assert "Invalid value for '<1-65535>'" in result.output
++
++    def test_set_portchannel_fast_rate(self):
++        config.ADHOC_VALIDATION = True
++        runner = CliRunner()
++        db = Db()
++        obj = {'db': db.cfgdb}
++        self._add_portchannel(runner, obj, "PortChannel0028")
++        assert self._entry(db, "PortChannel0028")['fast_rate'] == 'false'
++
++        result = self._invoke(runner, obj, "fast-rate", ["PortChannel0028", "True"])
++        assert result.exit_code == 0, result.output
++        assert self._entry(db, "PortChannel0028")['fast_rate'] == 'true'
++
++    @pytest.mark.parametrize("command,value", [("lacp-mode", "passive"),
++                                               ("min-links", "2"),
++                                               ("fallback", "true"),
++                                               ("fallback-timeout", "60"),
++                                               ("fast-rate", "true")])
++    def test_set_runtime_option_on_non_existing_portchannel(self, command, value):
++        config.ADHOC_VALIDATION = True
++        runner = CliRunner()
++        db = Db()
++        obj = {'db': db.cfgdb}
++
++        result = self._invoke(runner, obj, command, ["PortChannel0029", value])
++        assert result.exit_code != 0
++        assert "Error: PortChannel0029 is not present." in result.output
++        assert not self._entry(db, "PortChannel0029")
++
++    @pytest.mark.parametrize("command,headers,values", [
++        ("lacp-mode", ["LACP Mode"], ["active"]),
++        ("min-links", ["Min Links"], ["1"]),
++        ("fallback", ["Fallback", "Fallback Timeout"], ["false", "90"]),
++        ("fast-rate", ["Fast Rate"], ["false"])])
++    def test_show_portchannel_runtime_option(self, command, headers, values):
++        runner = CliRunner()
++        db = Db()
++        show_cmd = show.cli.commands["interfaces"].commands["portchannel"].commands[command]
++
++        result = runner.invoke(show_cmd, [], obj=db)
++        assert result.exit_code == 0, result.output
++        lines = result.output.splitlines()
++        assert re.split(r'\s{2,}', lines[0].strip()) == ['PortChannel'] + headers
++        rows = {line.split()[0]: line.split()[1:] for line in lines[2:]}
++        assert rows == {"PortChannel0001": values, "PortChannel0002": values,
++                        "PortChannel0003": values, "PortChannel0004": values,
++                        "PortChannel1001": ["N/A"] * len(values)}
++
++        result = runner.invoke(show_cmd, ["PortChannel0002"], obj=db)
++        assert result.exit_code == 0, result.output
++        assert [line.split()[0] for line in result.output.splitlines()[2:]] == ["PortChannel0002"]
++
++    @pytest.mark.parametrize("command", ["lacp-mode", "min-links", "fallback", "fast-rate"])
++    def test_show_portchannel_runtime_option_non_existing(self, command):
++        runner = CliRunner()
++        db = Db()
++        show_cmd = show.cli.commands["interfaces"].commands["portchannel"].commands[command]
++
++        result = runner.invoke(show_cmd, ["PortChannel0029"], obj=db)
++        assert result.exit_code != 0
++        assert "No such PortChannel interface: PortChannel0029" in result.output
++
+     def test_add_portchannel_with_fallback_timeout(self):
+         config.ADHOC_VALIDATION = True
+         runner = CliRunner()

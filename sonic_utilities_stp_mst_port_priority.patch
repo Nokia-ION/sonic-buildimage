@@ -1,0 +1,62 @@
+From c1d3357d14b77c3b01b636952ad7b008a7b94b19 Mon Sep 17 00:00:00 2001
+From: satyprak <satya.prakash@nokia.com>
+Date: Mon, 2 Nov 2026 15:19:46 +0530
+Subject: [PATCH] [stp] fixing mstp interface priority update issue
+
+Signed-off-by: satyprak <satya.prakash@nokia.com>
+---
+ config/stp.py     | 12 ++++++++++++
+ tests/stp_test.py |  6 +++++-
+ 2 files changed, 17 insertions(+), 1 deletion(-)
+
+diff --git a/config/stp.py b/config/stp.py
+index 383617d2..1b63aa57 100644
+--- a/config/stp.py
++++ b/config/stp.py
+@@ -1712,6 +1712,18 @@ def stp_interface_priority(_db, interface_name, priority_value):
+     # Update the database entry
+     db.mod_entry('STP_PORT', interface_name, fvs)
+ 
++    if stp_mode == "mst":
++        fvs_mst_port = {'priority': str(priority_value)}
++        mst_port_updated = False
++        for key in db.get_keys('STP_MST_PORT') or []:
++            inst, ifname = _mst_port_key_parts(key)
++            if ifname != interface_name or inst is None:
++                continue
++            db.mod_entry('STP_MST_PORT', mst_port_cfg_key(inst, interface_name), fvs_mst_port)
++            mst_port_updated = True
++        if not mst_port_updated:
++            db.mod_entry('STP_MST_PORT', mst_port_cfg_key(0, interface_name), fvs_mst_port)
++
+ 
+ # config spanning_tree interface cost <ifname> <cost-value>
+ 
+diff --git a/tests/stp_test.py b/tests/stp_test.py
+index 37d84af9..ce78baf9 100644
+--- a/tests/stp_test.py
++++ b/tests/stp_test.py
+@@ -2382,6 +2382,7 @@ class TestStpInterfacePriority:
+     @patch('config.stp.check_if_stp_enabled_for_interface')
+     @patch('config.stp.check_if_global_stp_enabled')
+     def test_priority_valid_mst(self, mock_global, mock_iface_enabled, mock_iface_valid, mock_mode):
++        self.cfgdb.get_keys.return_value = ['0|Ethernet8']
+         result = self.runner.invoke(
+             config.config.commands["spanning-tree"]
+             .commands["interface"]
+@@ -2391,11 +2392,14 @@ class TestStpInterfacePriority:
+         )
+ 
+         assert result.exit_code == 0
+-        self.cfgdb.mod_entry.assert_called_with('STP_PORT', 'Ethernet8', {
++        self.cfgdb.mod_entry.assert_any_call('STP_PORT', 'Ethernet8', {
+             'priority': '240',
+             'edge_port': 'false',
+             'link_type': 'auto'
+         })
++        self.cfgdb.mod_entry.assert_any_call('STP_MST_PORT', '0|Ethernet8', {
++            'priority': '240'
++        })
+ 
+     @patch('config.stp.get_global_stp_mode', return_value='pvst')
+     @patch('config.stp.check_if_interface_is_valid')

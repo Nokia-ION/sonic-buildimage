@@ -88,7 +88,8 @@ apply_submodule_integrations() {
   _submodule_add src/sonic-utilities bala_utilities https://github.com/balanokia/sonic-utilities 8e81e97
 
   #https://github.com/satyprak-nokia/sonic-utilities/pull/stp
-  _submodule_add src/sonic-utilities satyprak_utilities https://github.com/satyprak-nokia/sonic-utilities ced8071^..4c0f551
+  # 4c0f551 conflicts with sonic-utilities#4716 in tests/stp_test.py; applied as a rebased patch in apply_patch_files
+  _submodule_add src/sonic-utilities satyprak_utilities https://github.com/satyprak-nokia/sonic-utilities ced8071^..4c0f551^
 
   # Complete LLDP config / show with OpenConfig 1.2.0 support
   _submodule_add src/sonic-utilities github-govi-nokia-sonic-utils https://github.com/govi-nokia/sonic-utilities.git e0b865ca
@@ -106,7 +107,8 @@ apply_submodule_integrations() {
   _submodule_add src/sonic-utilities github-varunamayya1-sonic-utils https://github.com/varunamayya1/sonic-utilities.git 218e7d90
   # Added LACP CLI for dynamic updates of parameters min-links, fallback, fallback-timeout, lacp-mode and fast-rate
   _submodule_add src/sonic-swss github-varunamayya1-sonic-swss https://github.com/varunamayya1/sonic-swss.git 44ef9294
-  _submodule_add src/sonic-utilities github-varunamayya1-sonic-utils https://github.com/varunamayya1/sonic-utilities.git 824804e0
+  # 824804e0 conflicts with sonic-utilities doc/Command-Reference.md; applied as a rebased patch in apply_patch_files
+  # _submodule_add src/sonic-utilities github-varunamayya1-sonic-utils https://github.com/varunamayya1/sonic-utilities.git 824804e0
 
   #Added domainname command
   _submodule_add src/sonic-utilities github-varunamayya1-sonic-utils https://github.com/varunamayya1/sonic-utilities.git e378628b
@@ -138,6 +140,12 @@ apply_patch_files() {
 
     # Interface creation before BGP
     _add_patch src/sonic-utilities ../../utilities-gcu-patch-sorter-test-success.patch
+
+    # https://github.com/satyprak-nokia/sonic-utilities/commit/4c0f551 rebased onto sonic-utilities#4716
+    _add_patch src/sonic-utilities ../../sonic_utilities_stp_mst_port_priority.patch
+
+    # https://github.com/varunamayya1/sonic-utilities/commit/824804e0 rebased onto the current doc/Command-Reference.md
+    _add_patch src/sonic-utilities ../../sonic_utilities_portchannel_lacp_update.patch
 
     # Temporary, GitLab issue 780: undo the parts of sonic-sairedis PR 2152 that need the SAI
     # 1.19 headers (the FW_LIST unit tests and the new switch notification members), which the
