@@ -141,7 +141,9 @@ apply_patch_files() {
     # Interface creation before BGP
     _add_patch src/sonic-utilities ../../utilities-gcu-patch-sorter-test-success.patch
 
-    # https://github.com/satyprak-nokia/sonic-utilities/commit/4c0f551 rebased onto sonic-utilities#4716
+    # https://github.com/satyprak-nokia/sonic-utilities/commit/4c0f551 rebased onto sonic-utilities#4716.
+    # It also seeds the two #4716 tests that create an MST instance with the STP_MST_INST key
+    # this STP branch uses ("<instance>", not "MST_INSTANCE|<instance>").
     _add_patch src/sonic-utilities ../../sonic_utilities_stp_mst_port_priority.patch
 
     # https://github.com/varunamayya1/sonic-utilities/commit/824804e0 rebased onto the current doc/Command-Reference.md

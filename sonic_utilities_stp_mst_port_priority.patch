@@ -33,7 +33,7 @@ index 383617d2..1b63aa57 100644
  # config spanning_tree interface cost <ifname> <cost-value>
  
 diff --git a/tests/stp_test.py b/tests/stp_test.py
-index 37d84af9..ce78baf9 100644
+index 37d84af9..f510476e 100644
 --- a/tests/stp_test.py
 +++ b/tests/stp_test.py
 @@ -2382,6 +2382,7 @@ class TestStpInterfacePriority:
@@ -60,3 +60,21 @@ index 37d84af9..ce78baf9 100644
  
      @patch('config.stp.get_global_stp_mode', return_value='pvst')
      @patch('config.stp.check_if_interface_is_valid')
+@@ -3110,7 +3114,7 @@ class TestStpConfigCoverage:
+ 
+     def test_mst_instance_priority_ok(self):
+         self._set_mode("mst")
+-        self.db.cfgdb.set_entry('STP_MST_INST', 'MST_INSTANCE|1', {'bridge_priority': '32768'})
++        self.db.cfgdb.set_entry('STP_MST_INST', '1', {'bridge_priority': '32768'})
+         cmd = self._mst_inst().commands["priority"]
+         r = self._invoke(cmd, ["1", "4096"])
+         assert r.exit_code == 0
+@@ -3141,7 +3145,7 @@ class TestStpConfigCoverage:
+ 
+     def test_mst_instance_vlan_add_ok(self):
+         self._set_mode("mst")
+-        self.db.cfgdb.set_entry('STP_MST_INST', 'MST_INSTANCE|1', {'bridge_priority': '32768'})
++        self.db.cfgdb.set_entry('STP_MST_INST', '1', {'bridge_priority': '32768'})
+         cmd = self._mst_inst().commands["vlan"].commands["add"]
+         r = self._invoke(cmd, ["1", "1000"])
+         assert r.exit_code == 0
